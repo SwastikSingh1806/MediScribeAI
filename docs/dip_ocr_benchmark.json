@@ -1,0 +1,64 @@
+{
+  "dataset": "Synthetic Medical Lab Scans (Ground Truth Controlled)",
+  "sample_count": 5,
+  "distortions_tested": [
+    "Rotation",
+    "Noise",
+    "Blur",
+    "Shadow",
+    "Combined"
+  ],
+  "average_wer_before": 59.09,
+  "average_wer_after": 23.64,
+  "average_wer_reduction_gain_pct": 60.0,
+  "average_cer_before": 30.0,
+  "average_cer_after": 4.4,
+  "average_cer_reduction_gain_pct": 85.3,
+  "breakdown": [
+    {
+      "distortion_type": "Rotation",
+      "wer_before": 61.36,
+      "wer_after": 22.73,
+      "wer_reduction_pct": 63.0,
+      "cer_before": 22.39,
+      "cer_after": 4.1,
+      "cer_reduction_pct": 81.7
+    },
+    {
+      "distortion_type": "Noise",
+      "wer_before": 50.0,
+      "wer_after": 22.73,
+      "wer_reduction_pct": 54.5,
+      "cer_before": 26.49,
+      "cer_after": 4.1,
+      "cer_reduction_pct": 84.5
+    },
+    {
+      "distortion_type": "Blur",
+      "wer_before": 61.36,
+      "wer_after": 20.45,
+      "wer_reduction_pct": 66.7,
+      "cer_before": 38.06,
+      "cer_after": 8.96,
+      "cer_reduction_pct": 76.5
+    },
+    {
+      "distortion_type": "Shadow",
+      "wer_before": 47.73,
+      "wer_after": 22.73,
+      "wer_reduction_pct": 52.4,
+      "cer_before": 18.66,
+      "cer_after": 1.87,
+      "cer_reduction_pct": 90.0
+    },
+    {
+      "distortion_type": "Combined",
+      "wer_before": 75.0,
+      "wer_after": 29.55,
+      "wer_reduction_pct": 60.6,
+      "cer_before": 44.4,
+      "cer_after": 2.99,
+      "cer_reduction_pct": 93.3
+    }
+  ]
+}

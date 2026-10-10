@@ -125,17 +125,73 @@ def extract_document_text(
         resource_type="DOCUMENT",
         resource_id=str(doc.id),
         request=request,
-        details={"confidence": ocr_results["confidence_score"]}
+        details={"confidence": ocr_results["confidence_score"], "is_mock": ocr_results.get("is_mock", False)}
     )
 
     return {
         "id": str(doc.id),
         "status": doc.status,
         "extracted_text": doc.extracted_text,
+        "highlighted_html": ocr_results.get("highlighted_html", ""),
         "confidence_score": float(doc.confidence_score),
         "dip_steps": dip_results["steps"],
+        "words": ocr_results.get("words", []),
+        "low_confidence_count": ocr_results.get("low_confidence_count", 0),
         "word_count": ocr_results.get("word_count", 0),
-        "engine": ocr_results.get("engine", "OCR")
+        "engine": ocr_results.get("engine", "OCR"),
+        "is_mock": ocr_results.get("is_mock", False),
+        "sample_data_banner": ocr_results.get("sample_data_banner")
+    }
+
+
+@router.post("/{document_id}/parse-lab-report")
+def parse_lab_report(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Parses OCR extracted text into structured laboratory test rows.
+    Identifies test names, numerical values, units, reference ranges,
+    and automatically flags out-of-range clinical values (HIGH / LOW).
+    """
+    from app.services.lab_report_parser import LabReportParserService
+
+    doc = db.query(Document).filter(Document.id == document_id).first()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    patient = db.query(Patient).filter(Patient.id == doc.patient_id).first()
+    if current_user.role == "doctor" and patient.assigned_doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    # If document hasn't been OCR processed yet, process it first
+    if not doc.extracted_text:
+        file_path = os.path.join(DOCS_DIR, doc.storage_key)
+        if not os.path.exists(file_path):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File on disk not found")
+        with open(file_path, "rb") as f:
+            image_bytes = f.read()
+        dip_results = ImageProcessingService.process_pipeline(image_bytes)
+        ocr_results = OCRService.extract_text(dip_results["final_enhanced_image"], doc.original_filename)
+        doc.extracted_text = ocr_results["extracted_text"]
+        doc.confidence_score = ocr_results["confidence_score"]
+        doc.status = "processed"
+        db.commit()
+
+    is_mock = "Sample OCR" in (doc.extracted_text or "") or "METROPOLITAN" in (doc.extracted_text or "")
+    parsed_report = LabReportParserService.parse_report_text(doc.extracted_text or "", is_mock=is_mock)
+
+    return {
+        "document_id": str(doc.id),
+        "patient_id": str(patient.id),
+        "status": doc.status,
+        "is_verified": doc.status == "verified",
+        "parsed_report": parsed_report.model_dump(),
+        "total_tests": parsed_report.total_tests,
+        "out_of_range_count": parsed_report.out_of_range_count,
+        "is_mock": parsed_report.is_mock
     }
 
 
@@ -175,4 +231,48 @@ def verify_document_text(
         "status": doc.status,
         "verified_text": doc.extracted_text,
         "message": "Document verified and attached to patient chart"
+    }
+
+
+@router.post("/{document_id}/attach-to-patient")
+def attach_lab_report_to_patient(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Attaches a parsed lab report to patient chart.
+    SAFETY GUARD: Refuses attachment unless the doctor has verified the parsed report.
+    """
+    doc = db.query(Document).filter(Document.id == document_id).first()
+    if not doc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    patient = db.query(Patient).filter(Patient.id == doc.patient_id).first()
+    if current_user.role == "doctor" and patient.assigned_doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    # SAFETY CHECK: Must be verified before attaching to patient chart
+    if doc.status != "verified":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="SAFETY REQUIREMENT: Cannot attach unverified lab report to patient chart. Doctor review and explicit verification is required."
+        )
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="ATTACH_LAB_REPORT_TO_PATIENT_CHART",
+        resource_type="DOCUMENT",
+        resource_id=str(doc.id),
+        request=request,
+        details={"patient_id": str(patient.id), "status": doc.status}
+    )
+
+    return {
+        "id": str(doc.id),
+        "patient_id": str(patient.id),
+        "status": "attached",
+        "message": "Lab report successfully attached to verified patient medical record."
     }
