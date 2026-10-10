@@ -199,6 +199,11 @@ class PDFExportService:
             f"Electronically signed and approved by <b>{doctor_info.get('full_name')}</b> | MediScribe AI Verified Audit Trail",
             subtitle_style
         ))
+        if note_info.get("integrity_hash"):
+            elements.append(Paragraph(
+                f"<font size=7 color='#64748b'>SHA-256 Record Integrity Hash: {note_info.get('integrity_hash')}</font>",
+                subtitle_style
+            ))
 
         doc.build(elements)
         return buffer.getvalue()

@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS audio_assets (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Transcripts with versioning and segment timestamps
+-- Transcripts with versioning, segment timestamps and mock flag
 CREATE TABLE IF NOT EXISTS transcripts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
@@ -65,11 +65,12 @@ CREATE TABLE IF NOT EXISTS transcripts (
     raw_text TEXT NOT NULL,
     segments_json JSONB NOT NULL DEFAULT '[]'::jsonb,
     is_current BOOLEAN NOT NULL DEFAULT TRUE,
+    is_mock BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     CONSTRAINT uq_transcript_encounter_version UNIQUE (encounter_id, version)
 );
 
--- Clinical Notes (immutable once approved, versioned)
+-- Clinical Notes (immutable once approved, versioned, tamper-evident hash)
 CREATE TABLE IF NOT EXISTS clinical_notes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
@@ -85,26 +86,30 @@ CREATE TABLE IF NOT EXISTS clinical_notes (
     treatment_plan TEXT,
     follow_up TEXT,
     summary_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    is_mock BOOLEAN NOT NULL DEFAULT FALSE,
+    integrity_hash VARCHAR(64),
     approved_by_id UUID REFERENCES users(id) ON DELETE SET NULL,
     approved_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     CONSTRAINT uq_clinical_note_encounter_version UNIQUE (encounter_id, version)
 );
 
--- Prescriptions (immutable once approved, versioned)
+-- Prescriptions (immutable once approved, versioned, tamper-evident hash)
 CREATE TABLE IF NOT EXISTS prescriptions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
     version INT NOT NULL DEFAULT 1,
     status VARCHAR(32) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'superseded')),
     notes TEXT,
+    is_mock BOOLEAN NOT NULL DEFAULT FALSE,
+    integrity_hash VARCHAR(64),
     approved_by_id UUID REFERENCES users(id) ON DELETE SET NULL,
     approved_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     CONSTRAINT uq_prescription_encounter_version UNIQUE (encounter_id, version)
 );
 
--- Prescription Items (strict extraction, flags missing doses/frequencies)
+-- Prescription Items (strict extraction, flags missing doses/frequencies, verifiable evidence)
 CREATE TABLE IF NOT EXISTS prescription_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     prescription_id UUID NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
@@ -119,6 +124,12 @@ CREATE TABLE IF NOT EXISTS prescription_items (
     has_missing_fields BOOLEAN NOT NULL DEFAULT FALSE,
     missing_fields_flag VARCHAR(255),
     source_segment_ids JSONB DEFAULT '[]'::jsonb,
+    source_segment_id VARCHAR(64),
+    exact_quote TEXT,
+    start_time NUMERIC(10, 2),
+    end_time NUMERIC(10, 2),
+    status VARCHAR(32) NOT NULL DEFAULT 'stated_by_doctor',
+    confidence VARCHAR(16) NOT NULL DEFAULT 'high',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -135,7 +146,7 @@ CREATE TABLE IF NOT EXISTS documents (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Immutable Audit Logs
+-- Immutable Append-Only Audit Logs
 CREATE TABLE IF NOT EXISTS audit_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -146,6 +157,19 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     details_json JSONB DEFAULT '{}'::jsonb,
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Database-level Append-Only Guarantee for audit_logs
+CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_logs is append-only: UPDATE and DELETE operations are prohibited';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON audit_logs;
+CREATE TRIGGER trg_audit_logs_immutable
+BEFORE UPDATE OR DELETE ON audit_logs
+FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
 
 -- Performance and Query Optimization Indexes
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
@@ -158,3 +182,4 @@ CREATE INDEX IF NOT EXISTS idx_clinical_notes_encounter_id ON clinical_notes(enc
 CREATE INDEX IF NOT EXISTS idx_prescriptions_encounter_id ON prescriptions(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
+

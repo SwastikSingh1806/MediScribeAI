@@ -110,6 +110,7 @@ class Transcript(Base):
     raw_text = Column(Text, nullable=False)
     segments_json = Column(JSON_TYPE, nullable=False, default=list)
     is_current = Column(Boolean, nullable=False, default=True)
+    is_mock = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
@@ -136,6 +137,8 @@ class ClinicalNote(Base):
     treatment_plan = Column(Text, nullable=True)
     follow_up = Column(Text, nullable=True)
     summary_json = Column(JSON_TYPE, nullable=False, default=dict)
+    is_mock = Column(Boolean, nullable=False, default=False)
+    integrity_hash = Column(String(64), nullable=True)
     approved_by_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     approved_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -157,6 +160,8 @@ class Prescription(Base):
     version = Column(Integer, nullable=False, default=1)
     status = Column(String(32), nullable=False, default="draft")
     notes = Column(Text, nullable=True)
+    is_mock = Column(Boolean, nullable=False, default=False)
+    integrity_hash = Column(String(64), nullable=True)
     approved_by_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     approved_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -187,6 +192,12 @@ class PrescriptionItem(Base):
     has_missing_fields = Column(Boolean, nullable=False, default=False)
     missing_fields_flag = Column(String(255), nullable=True)
     source_segment_ids = Column(JSON_TYPE, nullable=True, default=list)
+    source_segment_id = Column(String(64), nullable=True)
+    exact_quote = Column(Text, nullable=True)
+    start_time = Column(Numeric(10, 2), nullable=True)
+    end_time = Column(Numeric(10, 2), nullable=True)
+    status = Column(String(32), nullable=False, default="stated_by_doctor")
+    confidence = Column(String(16), nullable=False, default="high")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     prescription = relationship("Prescription", back_populates="items")

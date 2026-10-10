@@ -32,6 +32,10 @@ class ClinicalNoteResponse(ClinicalNoteBase):
     encounter_id: uuid.UUID
     version: int
     status: str
+    is_mock: bool = False
+    integrity_hash: Optional[str] = None
+    is_tampered: bool = False
     approved_by_id: Optional[uuid.UUID] = None
     approved_at: Optional[datetime] = None
     created_at: datetime
+

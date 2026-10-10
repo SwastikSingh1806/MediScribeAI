@@ -1,4 +1,5 @@
 import uuid
+import hashlib
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request
@@ -11,6 +12,12 @@ from app.schemas.prescription import PrescriptionResponse, PrescriptionItemRespo
 from app.core.security import get_current_user, record_audit, require_role
 
 router = APIRouter(tags=["Prescriptions"])
+
+
+def calculate_rx_integrity_hash(rx: Prescription, items: List[PrescriptionItem]) -> str:
+    items_str = "|".join([f"{it.medicine_name}:{it.dose or ''}:{it.frequency or ''}" for it in items])
+    payload = f"{rx.id}|{rx.version}|{items_str}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 class PrescriptionApprovalRequest(BaseModel):
@@ -31,7 +38,14 @@ def get_encounter_prescriptions(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
     prescriptions = db.query(Prescription).filter(Prescription.encounter_id == encounter_id).order_by(Prescription.version.desc()).all()
-    return [PrescriptionResponse.model_validate(p) for p in prescriptions]
+    results = []
+    for p in prescriptions:
+        resp = PrescriptionResponse.model_validate(p)
+        if p.status == "approved" and p.integrity_hash:
+            computed = calculate_rx_integrity_hash(p, p.items)
+            resp.is_tampered = (computed != p.integrity_hash)
+        results.append(resp)
+    return results
 
 
 @router.post("/prescriptions/{prescription_id}/approve", response_model=PrescriptionResponse)
@@ -54,10 +68,17 @@ def approve_prescription(
             detail="Forbidden: Only the attending doctor can approve this prescription"
         )
 
+    # Stage A Security Rule 7: Mock data can never be approved
+    if prescription.is_mock:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forbidden: Mock or sample prescription data cannot be approved as an official medical record."
+        )
+
     if prescription.status == "approved":
         return PrescriptionResponse.model_validate(prescription)
 
-    # Check for blocking warnings or missing fields
+    # Check for blocking warnings, missing fields, and unverified low-confidence items
     items = db.query(PrescriptionItem).filter(PrescriptionItem.prescription_id == prescription.id).all()
     blocking_warnings = []
     patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
@@ -68,6 +89,8 @@ def approve_prescription(
             blocking_warnings.append(f"Incomplete medication order: {item.medicine_name} is missing required dose or frequency.")
         if "penicillin" in patient_allergies and any(beta in item.medicine_name.lower() for beta in ["amoxicillin", "penicillin", "ampicillin"]):
             blocking_warnings.append(f"ALLERGY WARNING: {item.medicine_name} conflicts with patient reported penicillin sensitivity.")
+        if item.confidence == "low":
+            blocking_warnings.append(f"LOW CONFIDENCE EVIDENCE: {item.medicine_name} has unverified quote citations. Explicit confirmation required.")
 
     if blocking_warnings and not approval_data.acknowledge_warnings:
         raise HTTPException(
@@ -81,6 +104,7 @@ def approve_prescription(
     prescription.status = "approved"
     prescription.approved_by_id = current_user.id
     prescription.approved_at = datetime.now(timezone.utc)
+    prescription.integrity_hash = calculate_rx_integrity_hash(prescription, items)
     db.commit()
     db.refresh(prescription)
 
@@ -93,8 +117,9 @@ def approve_prescription(
         request=request,
         details={
             "version": prescription.version,
+            "approved_by": str(current_user.id),
             "acknowledged_warnings": approval_data.acknowledge_warnings,
-            "item_count": len(items)
+            "integrity_hash": prescription.integrity_hash
         }
     )
 

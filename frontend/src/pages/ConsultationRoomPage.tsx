@@ -281,11 +281,17 @@ export const ConsultationRoomPage: React.FC = () => {
 
   const handleApproveNote = async () => {
     if (!clinicalNote) return;
+    if (clinicalNote.is_mock) {
+      alert("MOCK RESTRICTION: Sample or mock clinical notes cannot be approved as real medical records.");
+      return;
+    }
     setIsApprovingNote(true);
     try {
       const approved = await api.approveClinicalNote(clinicalNote.id);
       setClinicalNote(approved);
       alert(`Clinical Note approved and cryptographically locked as v${approved.version}.`);
+    } catch (err: any) {
+      alert(err.detail || "Approval failed.");
     } finally {
       setIsApprovingNote(false);
     }
@@ -293,11 +299,17 @@ export const ConsultationRoomPage: React.FC = () => {
 
   const handleApprovePrescription = async () => {
     if (!prescription) return;
+    if (prescription.is_mock) {
+      alert("MOCK RESTRICTION: Sample or mock prescriptions cannot be approved as real medical records.");
+      return;
+    }
     setIsApprovingRx(true);
     try {
       const approved = await api.approvePrescription(prescription.id, true);
       setPrescription(approved);
       alert(`Prescription order approved and signed by attending physician.`);
+    } catch (err: any) {
+      alert(err.detail || "Approval failed.");
     } finally {
       setIsApprovingRx(false);
     }
@@ -305,6 +317,10 @@ export const ConsultationRoomPage: React.FC = () => {
 
   const handleDownloadPDF = async () => {
     if (!clinicalNote) return;
+    if (clinicalNote.is_mock) {
+      alert("MOCK RESTRICTION: Sample or mock records cannot be exported to official PDF.");
+      return;
+    }
     if (clinicalNote.status !== "approved") {
       alert("Official PDF generation is locked until the attending doctor approves the note.");
       return;
@@ -321,6 +337,8 @@ export const ConsultationRoomPage: React.FC = () => {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+    } catch (err: any) {
+      alert(err.detail || "Export failed.");
     } finally {
       setIsExportingPDF(false);
     }
@@ -425,6 +443,29 @@ export const ConsultationRoomPage: React.FC = () => {
             ) : (
               <span className="text-slate-500">None documented</span>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* STAGE A: SAMPLE DATA / MOCK MODE BANNER */}
+      {(transcript?.is_mock || clinicalNote?.is_mock || prescription?.is_mock) && (
+        <div className="p-3.5 rounded-xl bg-amber-950/70 border border-amber-600/80 text-amber-200 text-xs flex items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="font-semibold tracking-wide uppercase text-amber-300">Sample Data / Mock Mode:</span>
+            <span>Generated offline with synthetic sample data. Mock records cannot be approved or exported as official medical records.</span>
+          </div>
+          <span className="px-2 py-0.5 rounded bg-amber-900 text-amber-200 font-mono text-[10px] font-bold border border-amber-700">SAMPLE DATA</span>
+        </div>
+      )}
+
+      {/* STAGE A: RECORD INTEGRITY & TAMPER WARNING BANNER */}
+      {(clinicalNote?.is_tampered || prescription?.is_tampered) && (
+        <div className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-500 text-rose-200 text-xs flex items-center gap-2.5 shadow-xl animate-pulse">
+          <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+          <div>
+            <strong className="text-rose-100 font-bold uppercase tracking-wider block">Security Alert: Record Tampering Detected!</strong>
+            <span>The cryptographic SHA-256 integrity hash does not match the approved clinical content in database storage.</span>
           </div>
         </div>
       )}
@@ -771,6 +812,26 @@ export const ConsultationRoomPage: React.FC = () => {
                         <span>Sign & Approve Prescription Orders</span>
                       </button>
                     )}
+                  </div>
+                )}
+
+                {/* STAGE A: UNCERTAIN & UNVERIFIED ITEMS REVIEW */}
+                {clinicalNote.summary_json?.uncertain_items && clinicalNote.summary_json.uncertain_items.length > 0 && (
+                  <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-800/80 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                      <AlertTriangle className="w-4 h-4 text-amber-400" />
+                      <span>Uncertain & Unverified Items ({clinicalNote.summary_json.uncertain_items.length})</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {clinicalNote.summary_json.uncertain_items.map((uItem: any, idx: number) => (
+                        <div key={idx} className="p-2 rounded bg-amber-950/60 border border-amber-900/60 text-[11px] text-amber-200">
+                          <p className="font-medium">{uItem.value}</p>
+                          {uItem.rejection_reason && (
+                            <p className="text-[10px] text-amber-400 mt-0.5">Demotion Reason: {uItem.rejection_reason}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 

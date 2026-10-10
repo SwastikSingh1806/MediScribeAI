@@ -1,10 +1,13 @@
 import uuid
+import json
+import hashlib
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Encounter, Transcript, ClinicalNote, Prescription, PrescriptionItem, Patient, User, AudioAsset
 from app.schemas.clinical_note import ClinicalNoteResponse, ClinicalNoteUpdate
@@ -15,6 +18,13 @@ from app.services.pdf_export import PDFExportService
 from app.workers.tasks import create_job, update_job, get_job
 
 router = APIRouter(tags=["Clinical Notes & Transcripts"])
+
+
+def calculate_note_integrity_hash(note: ClinicalNote) -> str:
+    summary_str = json.dumps(note.summary_json or {}, sort_keys=True)
+    payload = f"{note.encounter_id}|{note.version}|{note.chief_complaint or ''}|{note.history_of_present_illness or ''}|{note.assessment or ''}|{note.treatment_plan or ''}|{summary_str}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
 
 
 class TranscriptUpdateRequest(BaseModel):
@@ -234,11 +244,14 @@ def generate_clinical_notes(
     latest_note = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).first()
     note_version = (latest_note.version + 1) if latest_note else 1
 
+    is_mock = transcript.is_mock if transcript else False
+
     clinical_note = ClinicalNote(
         id=uuid.uuid4(),
         encounter_id=encounter_id,
         version=note_version,
         status="draft",
+        is_mock=is_mock,
         chief_complaint=extracted.chief_complaint.value if extracted.chief_complaint else None,
         history_of_present_illness=extracted.history_of_present_illness.value if extracted.history_of_present_illness else None,
         medical_history=extracted.medical_history.value if extracted.medical_history else None,
@@ -261,6 +274,7 @@ def generate_clinical_notes(
         encounter_id=encounter_id,
         version=rx_version,
         status="draft",
+        is_mock=is_mock,
         notes="AI-generated prescription draft from consultation plan"
     )
     db.add(prescription)
@@ -279,7 +293,13 @@ def generate_clinical_notes(
             instructions=rx_item.instructions,
             has_missing_fields=rx_item.has_missing_fields,
             missing_fields_flag=rx_item.missing_fields_flag,
-            source_segment_ids=rx_item.source_segment_ids
+            source_segment_ids=rx_item.source_segment_ids,
+            source_segment_id=rx_item.source_segment_id,
+            exact_quote=rx_item.exact_quote,
+            start_time=rx_item.start_time,
+            end_time=rx_item.end_time,
+            status=rx_item.status,
+            confidence=rx_item.confidence
         )
         db.add(item_row)
 
@@ -312,7 +332,15 @@ def get_encounter_notes(
     if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
-    return db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).all()
+    notes = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).all()
+    results = []
+    for n in notes:
+        resp = ClinicalNoteResponse.model_validate(n)
+        if n.status == "approved" and n.integrity_hash:
+            computed = calculate_note_integrity_hash(n)
+            resp.is_tampered = (computed != n.integrity_hash)
+        results.append(resp)
+    return results
 
 
 @router.patch("/clinical-notes/{note_id}", response_model=ClinicalNoteResponse)
@@ -339,6 +367,7 @@ def update_clinical_note(
             encounter_id=note.encounter_id,
             version=note.version + 1,
             status="draft",
+            is_mock=note.is_mock,
             chief_complaint=data.chief_complaint if data.chief_complaint is not None else note.chief_complaint,
             history_of_present_illness=data.history_of_present_illness if data.history_of_present_illness is not None else note.history_of_present_illness,
             medical_history=data.medical_history if data.medical_history is not None else note.medical_history,
@@ -402,12 +431,20 @@ def approve_clinical_note(
             detail="Forbidden: Only the attending doctor can approve this note"
         )
 
+    # Stage A Security Rule 7: Mock data can never be approved
+    if note.is_mock:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forbidden: Mock or sample clinical data cannot be approved as an official medical record."
+        )
+
     if note.status == "approved":
         return ClinicalNoteResponse.model_validate(note)
 
     note.status = "approved"
     note.approved_by_id = current_user.id
     note.approved_at = datetime.now(timezone.utc)
+    note.integrity_hash = calculate_note_integrity_hash(note)
     db.commit()
     db.refresh(note)
 
@@ -418,7 +455,7 @@ def approve_clinical_note(
         resource_type="CLINICAL_NOTE",
         resource_id=str(note.id),
         request=request,
-        details={"version": note.version, "approved_by": str(current_user.id)}
+        details={"version": note.version, "approved_by": str(current_user.id), "integrity_hash": note.integrity_hash}
     )
 
     return ClinicalNoteResponse.model_validate(note)
@@ -445,6 +482,23 @@ def export_note_to_pdf(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Forbidden: Cannot export unapproved clinical drafts to official PDF. Doctor approval required."
         )
+
+    # Stage A Security Rule 7: Mock data can never be exported as real
+    if note.is_mock:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forbidden: Cannot export mock or sample clinical data to official PDF."
+        )
+
+    # Stage A Security Rule 5: Tamper verification
+    if note.integrity_hash:
+        computed_hash = calculate_note_integrity_hash(note)
+        if computed_hash != note.integrity_hash:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="TAMPER DETECTED: Clinical note integrity hash does not match approved record content"
+            )
+
 
     patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
     doctor = db.query(User).filter(User.id == encounter.doctor_id).first()
@@ -486,6 +540,7 @@ def export_note_to_pdf(
         note_info={
             "status": note.status,
             "version": note.version,
+            "integrity_hash": note.integrity_hash,
             "approved_at": note.approved_at.strftime("%Y-%m-%d %H:%M UTC") if note.approved_at else "N/A",
             "chief_complaint": note.chief_complaint,
             "history_of_present_illness": note.history_of_present_illness,

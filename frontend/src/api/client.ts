@@ -69,12 +69,20 @@ export interface TranscriptData {
   version?: number;
   raw_text: string;
   segments: TranscriptSegment[];
+  is_mock?: boolean;
 }
 
 export interface ClinicalItem {
   value: string;
   source_segment_ids: string[];
+  source_segment_id?: string;
+  exact_quote?: string;
+  start_time?: number;
+  end_time?: number;
   status: string;
+  confidence?: "high" | "medium" | "low";
+  is_confirmed?: boolean;
+  rejection_reason?: string;
 }
 
 export interface PrescriptionItem {
@@ -90,6 +98,12 @@ export interface PrescriptionItem {
   has_missing_fields: boolean;
   missing_fields_flag?: string;
   source_segment_ids?: string[];
+  source_segment_id?: string;
+  exact_quote?: string;
+  start_time?: number;
+  end_time?: number;
+  status?: string;
+  confidence?: "high" | "medium" | "low";
 }
 
 export interface Prescription {
@@ -98,6 +112,9 @@ export interface Prescription {
   version: number;
   status: string;
   notes?: string;
+  is_mock?: boolean;
+  integrity_hash?: string;
+  is_tampered?: boolean;
   approved_at?: string;
   items: PrescriptionItem[];
 }
@@ -117,6 +134,9 @@ export interface ClinicalNote {
   treatment_plan?: string;
   follow_up?: string;
   summary_json?: any;
+  is_mock?: boolean;
+  integrity_hash?: string;
+  is_tampered?: boolean;
   approved_at?: string;
   created_at: string;
 }

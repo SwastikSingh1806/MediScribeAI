@@ -16,6 +16,12 @@ class PrescriptionItemBase(BaseModel):
     has_missing_fields: bool = False
     missing_fields_flag: Optional[str] = None
     source_segment_ids: Optional[List[str]] = []
+    source_segment_id: Optional[str] = None
+    exact_quote: Optional[str] = None
+    start_time: Optional[float] = None
+    end_time: Optional[float] = None
+    status: str = "stated_by_doctor"
+    confidence: str = "high"
 
 
 class PrescriptionItemResponse(PrescriptionItemBase):
@@ -34,7 +40,11 @@ class PrescriptionResponse(BaseModel):
     version: int
     status: str
     notes: Optional[str] = None
+    is_mock: bool = False
+    integrity_hash: Optional[str] = None
+    is_tampered: bool = False
     approved_by_id: Optional[uuid.UUID] = None
     approved_at: Optional[datetime] = None
     created_at: datetime
     items: List[PrescriptionItemResponse] = []
+
