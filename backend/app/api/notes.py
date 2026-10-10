@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request, Response
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -628,3 +629,212 @@ def export_note_to_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="Clinical_Record_{patient.mrn}_v{note.version}.pdf"'}
     )
+
+
+@router.get("/notes/templates")
+def get_specialty_note_templates(
+    current_user: User = Depends(get_current_user)
+):
+    """Stage G: Returns specialty clinical note templates for rapid documentation."""
+    return [
+        {
+            "id": "gen_med",
+            "name": "General Medicine (SOAP)",
+            "specialty": "Internal Medicine",
+            "sections": ["Chief Complaint", "HPI", "Medical History", "Allergies", "Physical Examination", "Assessment", "Treatment Plan", "Follow-Up"]
+        },
+        {
+            "id": "cardio",
+            "name": "Cardiology Consultation",
+            "specialty": "Cardiology",
+            "sections": ["Cardiac Symptoms", "NYHA Functional Class", "Cardiovascular History", "ECG & Telemetry", "Vital Signs & Auscultation", "Cardiovascular Assessment", "Hemodynamic Management Plan", "Cardiology Follow-Up"]
+        },
+        {
+            "id": "pediatrics",
+            "name": "Pediatric Assessment",
+            "specialty": "Pediatrics",
+            "sections": ["Presenting Symptoms", "Developmental Milestones", "Immunization Status", "Feeding & Nutrition", "Pediatric Physical Exam", "Growth & Diagnosis Assessment", "Pediatric Dosing & Plan", "Parent Guidance & Follow-Up"]
+        },
+        {
+            "id": "pulmonology",
+            "name": "Pulmonology & Asthma Evaluation",
+            "specialty": "Pulmonology",
+            "sections": ["Respiratory Symptoms", "Smoking & Exposure History", "Inhaler Technique & Adherence", "Chest Auscultation & SpO2", "Peak Flow & Spirometry", "Pulmonary Assessment", "Bronchodilator Action Plan", "Pulmonology Follow-Up"]
+        },
+        {
+            "id": "ortho",
+            "name": "Orthopedic & Musculoskeletal Exam",
+            "specialty": "Orthopedics",
+            "sections": ["Mechanism of Injury & Pain Scale", "Past Orthopedic Interventions", "Joint Range of Motion & Swelling", "Gait & Weight Bearing Status", "Radiograph Findings", "Orthopedic Assessment", "Immobilization & Physical Therapy Plan", "Orthopedic Follow-Up"]
+        }
+    ]
+
+
+@router.post("/notes/{note_id}/accept-high-confidence")
+def accept_all_high_confidence_items(
+    note_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Stage G Doctor Speed: One-click acceptance of all high-confidence extracted note items.
+    Low-confidence and uncertain items remain unconfirmed and require explicit review.
+    """
+    note = db.query(ClinicalNote).filter(ClinicalNote.id == note_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Clinical note not found")
+
+    encounter = db.query(Encounter).filter(Encounter.id == note.encounter_id).first()
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    if note.status == "approved":
+        raise HTTPException(status_code=400, detail="Approved clinical notes are immutable")
+
+    summary = dict(note.summary_json or {})
+    accepted_count = 0
+
+    for section_key, val in summary.items():
+        if isinstance(val, dict):
+            conf = val.get("confidence", "low")
+            if conf == "high":
+                val["is_confirmed"] = True
+                accepted_count += 1
+
+    note.summary_json = summary
+    flag_modified(note, "summary_json")
+    db.commit()
+    db.refresh(note)
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="ACCEPT_HIGH_CONFIDENCE_NOTE_ITEMS",
+        resource_type="CLINICAL_NOTE",
+        resource_id=str(note.id),
+        request=request,
+        details={"accepted_items_count": accepted_count}
+    )
+
+    return {
+        "note_id": str(note.id),
+        "status": note.status,
+        "accepted_items_count": accepted_count,
+        "message": f"Successfully accepted {accepted_count} high-confidence items. Low-confidence items require individual review."
+    }
+
+
+@router.post("/encounters/{encounter_id}/patient-summary")
+def generate_patient_summary(
+    encounter_id: uuid.UUID,
+    language: str = "en",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Stage G: Generates plain-language patient summary and medicine schedule
+    strictly from APPROVED clinical note fields.
+    Supports English ('en'), Hindi ('hi'), and Kannada ('kn').
+    Stamped with 'FOR DOCTOR REVIEW BEFORE SHARING'.
+    """
+    from app.services.patient_summary import PatientSummaryService
+
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=404, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # Fetch latest approved note
+    note = db.query(ClinicalNote).filter(
+        ClinicalNote.encounter_id == encounter_id,
+        ClinicalNote.status == "approved"
+    ).order_by(ClinicalNote.version.desc()).first()
+
+    if not note:
+        raise HTTPException(
+            status_code=400,
+            detail="SAFETY REQUIREMENT: Cannot generate patient summary for unapproved drafts. Doctor approval is strictly required before patient sharing."
+        )
+
+    # Fetch latest approved prescription
+    prescription = db.query(Prescription).filter(
+        Prescription.encounter_id == encounter_id,
+        Prescription.status == "approved"
+    ).order_by(Prescription.version.desc()).first()
+
+    summary_data = PatientSummaryService.generate_summary(
+        note=note,
+        prescription=prescription,
+        language=language
+    )
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="GENERATE_PATIENT_SUMMARY",
+        resource_type="ENCOUNTER",
+        resource_id=str(encounter_id),
+        request=request,
+        details={"language": language, "note_id": str(note.id)}
+    )
+
+    return summary_data
+
+
+@router.post("/encounters/{encounter_id}/follow-up-reminders")
+def create_follow_up_reminders(
+    encounter_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Stage G: Creates automated follow-up reminders parsed from APPROVED note follow-up instructions.
+    """
+    from app.services.patient_summary import PatientSummaryService
+
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=404, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    # Fetch latest approved note
+    note = db.query(ClinicalNote).filter(
+        ClinicalNote.encounter_id == encounter_id,
+        ClinicalNote.status == "approved"
+    ).order_by(ClinicalNote.version.desc()).first()
+
+    if not note:
+        raise HTTPException(
+            status_code=400,
+            detail="SAFETY REQUIREMENT: Follow-up reminders can only be created from approved clinical notes."
+        )
+
+    reminders = PatientSummaryService.extract_and_create_reminders(
+        note=note,
+        patient_id=encounter.patient_id,
+        db=db
+    )
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="CREATE_FOLLOW_UP_REMINDER",
+        resource_type="ENCOUNTER",
+        resource_id=str(encounter_id),
+        request=request,
+        details={"count": len(reminders)}
+    )
+
+    return {
+        "encounter_id": str(encounter_id),
+        "reminders_created": len(reminders),
+        "reminders": reminders
+    }
+

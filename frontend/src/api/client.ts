@@ -382,8 +382,39 @@ export const api = {
     }),
 
   classifySentences: (sentences: string[]) =>
-    apiRequest<Array<{ sentence: string; predicted_category: string; confidence: number }>>("/ml/classify-sentences", {
+    apiRequest<Array<{ sentence: string; predicted_category: string; confidence: number; badge_label?: string; disclaimer?: string }>>("/ml/classify-sentences", {
       method: "POST",
       body: JSON.stringify({ sentences }),
     }),
+
+  getNoteTemplates: () =>
+    apiRequest<Array<{ id: string; name: string; specialty: string; sections: string[] }>>("/notes/templates"),
+
+  acceptHighConfidenceItems: (noteId: string) =>
+    apiRequest<{ note_id: string; status: string; accepted_items_count: number; message: string }>(`/notes/${noteId}/accept-high-confidence`, {
+      method: "POST",
+    }),
+
+  getPatientSummary: (encounterId: string, language: string = "en") =>
+    apiRequest<any>(`/encounters/${encounterId}/patient-summary?language=${language}`, {
+      method: "POST",
+    }),
+
+  createFollowUpReminders: (encounterId: string) =>
+    apiRequest<{ encounter_id: string; reminders_created: number; reminders: any[] }>(`/encounters/${encounterId}/follow-up-reminders`, {
+      method: "POST",
+    }),
+
+  getEvaluationAnalytics: () =>
+    apiRequest<any>("/analytics/evaluation"),
+
+  getDashboardInsights: () =>
+    apiRequest<{
+      time_per_consultation_minutes: number;
+      drafts_awaiting_review: number;
+      approved_consultations_count: number;
+      follow_up_reminders_count: number;
+      most_edited_fields: Array<{ field: string; edit_rate_pct: number; reason: string }>;
+      ai_weakness_insight: string;
+    }>("/analytics/dashboard-insights"),
 };

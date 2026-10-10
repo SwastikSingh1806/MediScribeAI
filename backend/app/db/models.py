@@ -261,3 +261,20 @@ class TranscriptionJob(Base):
     encounter = relationship("Encounter")
     audio_asset = relationship("AudioAsset")
 
+
+class FollowUpReminder(Base):
+    __tablename__ = "follow_up_reminders"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    encounter_id = Column(UUID_TYPE, ForeignKey("encounters.id", ondelete="CASCADE"), nullable=False, index=True)
+    patient_id = Column(UUID_TYPE, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    instruction = Column(Text, nullable=False)
+    due_date = Column(DateTime(timezone=True), nullable=True)
+    timeframe_text = Column(String(128), nullable=True)
+    status = Column(String(32), nullable=False, default="scheduled")
+    is_completed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    encounter = relationship("Encounter")
+    patient = relationship("Patient")
+

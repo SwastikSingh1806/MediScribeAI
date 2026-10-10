@@ -20,7 +20,13 @@ import {
   Sparkles,
   Edit3,
   Save,
-  Lock
+  Lock,
+  Pause,
+  Play,
+  CheckCheck,
+  Languages,
+  CalendarPlus,
+  X
 } from "lucide-react";
 
 export const ConsultationRoomPage: React.FC = () => {
@@ -35,6 +41,7 @@ export const ConsultationRoomPage: React.FC = () => {
 
   // Audio Recording State
   const [isRecording, setIsRecording] = useState(false);
+  const [isRecordingPaused, setIsRecordingPaused] = useState(false);
   const [recordDuration, setRecordDuration] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -57,6 +64,15 @@ export const ConsultationRoomPage: React.FC = () => {
   const [isApprovingNote, setIsApprovingNote] = useState(false);
   const [isApprovingRx, setIsApprovingRx] = useState(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
+
+  // Stage G States: Shortcuts, Templates, Summary Modal
+  const [selectedTemplate, setSelectedTemplate] = useState("gen_med");
+  const [isAcceptingHighConf, setIsAcceptingHighConf] = useState(false);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [summaryLanguage, setSummaryLanguage] = useState("en");
+  const [patientSummaryData, setPatientSummaryData] = useState<any>(null);
+  const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
 
   // Fetch initial patients and active encounters
   useEffect(() => {
@@ -182,9 +198,99 @@ export const ConsultationRoomPage: React.FC = () => {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
       setIsRecording(false);
+      setIsRecordingPaused(false);
       clearInterval(timerRef.current);
     }
   };
+
+  const togglePauseResume = () => {
+    if (!mediaRecorderRef.current || !isRecording) return;
+    if (isRecordingPaused) {
+      mediaRecorderRef.current.resume();
+      setIsRecordingPaused(false);
+      timerRef.current = setInterval(() => {
+        setRecordDuration((prev) => prev + 1);
+      }, 1000);
+    } else {
+      mediaRecorderRef.current.pause();
+      setIsRecordingPaused(true);
+      clearInterval(timerRef.current);
+    }
+  };
+
+  const handleAcceptHighConfidence = async () => {
+    if (!clinicalNote || clinicalNote.status === "approved" || isAcceptingHighConf) return;
+    setIsAcceptingHighConf(true);
+    try {
+      const res = await api.acceptHighConfidenceItems(clinicalNote.id);
+      alert(res.message);
+      if (currentEncounter) {
+        const notes = await api.getEncounterNotes(currentEncounter.id);
+        if (notes.length > 0) setClinicalNote(notes[0]);
+      }
+    } catch (err: any) {
+      alert(`Error accepting items: ${err.message || err}`);
+    } finally {
+      setIsAcceptingHighConf(false);
+    }
+  };
+
+  const openPatientSummaryModal = async (lang: string = "en") => {
+    if (!currentEncounter) return;
+    setIsLoadingSummary(true);
+    setShowSummaryModal(true);
+    setSummaryLanguage(lang);
+    setReminderMessage(null);
+    try {
+      const data = await api.getPatientSummary(currentEncounter.id, lang);
+      setPatientSummaryData(data);
+    } catch (err: any) {
+      alert(`Error loading patient summary: ${err.message || err}`);
+    } finally {
+      setIsLoadingSummary(false);
+    }
+  };
+
+  const handleCreateReminders = async () => {
+    if (!currentEncounter) return;
+    try {
+      const res = await api.createFollowUpReminders(currentEncounter.id);
+      setReminderMessage(`Scheduled ${res.reminders_created} follow-up reminder(s) from approved clinical instructions.`);
+    } catch (err: any) {
+      alert(`Error scheduling reminders: ${err.message || err}`);
+    }
+  };
+
+  // Stage G: Doctor Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (clinicalNote && clinicalNote.status !== "approved") {
+          handleApproveNote();
+        } else if (prescription && prescription.status !== "approved") {
+          handleApprovePrescription();
+        }
+      }
+
+      if (e.altKey && (e.key === "a" || e.key === "A")) {
+        e.preventDefault();
+        if (clinicalNote && clinicalNote.status !== "approved") {
+          handleAcceptHighConfidence();
+        }
+      }
+
+      if (e.key === "Escape") {
+        setShowSummaryModal(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [clinicalNote, prescription, isRecording]);
 
   const uploadRecordedAudio = async (blob: Blob) => {
     if (!currentEncounter) return;
@@ -543,24 +649,42 @@ export const ConsultationRoomPage: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex items-center gap-3 my-4">
+            <div className="flex items-center gap-2 my-4">
               {!isRecording ? (
                 <button
                   onClick={startRecording}
                   disabled={!consentGranted}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-red-600/20"
                 >
                   <Mic className="w-4 h-4" />
-                  <span>Start Recording</span>
+                  <span>Start Live Recording</span>
                 </button>
               ) : (
-                <button
-                  onClick={stopRecording}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
-                >
-                  <Square className="w-4 h-4 text-red-500" />
-                  <span>Stop & Save Audio</span>
-                </button>
+                <>
+                  <button
+                    onClick={togglePauseResume}
+                    className="py-2.5 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all border border-slate-700"
+                  >
+                    {isRecordingPaused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Resume</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Pause</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={stopRecording}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-red-700 hover:bg-red-600 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                  >
+                    <Square className="w-4 h-4 text-white fill-white" />
+                    <span>Stop & Process</span>
+                  </button>
+                </>
               )}
             </div>
 
@@ -734,17 +858,52 @@ export const ConsultationRoomPage: React.FC = () => {
               )}
             </div>
 
-            {/* Export PDF Button */}
-            {clinicalNote?.status === "approved" && (
-              <button
-                onClick={handleDownloadPDF}
-                disabled={isExportingPDF}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md transition-colors"
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedTemplate}
+                onChange={(e) => setSelectedTemplate(e.target.value)}
+                className="bg-slate-950 border border-slate-700 text-slate-300 text-[11px] rounded-lg px-2 py-1 focus:outline-none focus:border-sky-500"
+                title="Specialty Clinical Note Template"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export PDF</span>
-              </button>
-            )}
+                <option value="gen_med">General Medicine</option>
+                <option value="cardiology">Cardiology</option>
+                <option value="pediatrics">Pediatrics</option>
+                <option value="ent">ENT</option>
+              </select>
+
+              {clinicalNote && clinicalNote.status !== "approved" && (
+                <button
+                  onClick={handleAcceptHighConfidence}
+                  disabled={isAcceptingHighConf}
+                  title="One-click Accept All High-Confidence Items (Alt+A)"
+                  className="px-2.5 py-1 rounded-lg bg-sky-950 hover:bg-sky-900 border border-sky-800 text-sky-300 text-[11px] font-medium flex items-center gap-1 transition-all"
+                >
+                  <CheckCheck className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Accept High-Conf (Alt+A)</span>
+                </button>
+              )}
+
+              {/* Patient Summary & Export PDF Buttons */}
+              {clinicalNote?.status === "approved" && (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => openPatientSummaryModal("en")}
+                    className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md transition-colors"
+                  >
+                    <Languages className="w-3.5 h-3.5" />
+                    <span>Patient Summary</span>
+                  </button>
+                  <button
+                    onClick={handleDownloadPDF}
+                    disabled={isExportingPDF}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="overflow-y-auto max-h-[600px] space-y-4 text-xs pr-1">
@@ -942,6 +1101,148 @@ export const ConsultationRoomPage: React.FC = () => {
           </div>
         </div>
       </div>
+      {/* STAGE G: PATIENT SUMMARY & MEDICINE SCHEDULE MODAL */}
+      {showSummaryModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Languages className="w-5 h-5 text-teal-400" />
+                <h3 className="text-base font-bold text-white">Patient Summary & Medicine Schedule</h3>
+              </div>
+              <button
+                onClick={() => setShowSummaryModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* MANDATORY REVIEW DISCLAIMER BANNER */}
+            <div className="bg-amber-950/60 border border-amber-800 rounded-xl p-3 text-xs text-amber-300 flex items-center gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+              <div>
+                <p className="font-semibold uppercase tracking-wider text-[11px]">For Doctor Review Before Sharing</p>
+                <p className="text-amber-200/80 text-[11px] mt-0.5">
+                  Generated solely from doctor-approved record fields. Must be clinically audited before sharing with patient.
+                </p>
+              </div>
+            </div>
+
+            {/* LANGUAGE SELECTOR TABS */}
+            <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
+              <span className="text-[11px] font-medium text-slate-400 px-2">Language:</span>
+              {[
+                { code: "en", label: "English" },
+                { code: "hi", label: "Hindi (हिंदी)" },
+                { code: "kn", label: "Kannada (ಕನ್ನಡ)" },
+              ].map((lang) => (
+                <button
+                  key={lang.code}
+                  onClick={() => openPatientSummaryModal(lang.code)}
+                  className={`text-xs px-3 py-1 rounded-lg font-medium transition-all ${
+                    summaryLanguage === lang.code
+                      ? "bg-teal-600 text-white shadow-sm"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
+
+            {/* MODAL BODY */}
+            <div className="overflow-y-auto flex-1 space-y-4 pr-1 text-xs">
+              {isLoadingSummary ? (
+                <div className="py-16 text-center text-slate-400 flex flex-col items-center justify-center gap-2">
+                  <div className="w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full animate-spin" />
+                  <span>Translating and compiling plain-language schedule...</span>
+                </div>
+              ) : patientSummaryData ? (
+                <>
+                  <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-semibold text-teal-400 uppercase tracking-wider">
+                      Consultation Overview
+                    </h4>
+                    <p className="text-slate-200 leading-relaxed text-xs">
+                      {patientSummaryData.plain_language_summary}
+                    </p>
+                  </div>
+
+                  {/* MEDICINE SCHEDULE TABLE */}
+                  <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
+                    <h4 className="text-xs font-semibold text-teal-400 uppercase tracking-wider">
+                      Medicine Schedule
+                    </h4>
+                    {patientSummaryData.medicine_schedule && patientSummaryData.medicine_schedule.length > 0 ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-800 text-slate-400 text-[11px]">
+                              <th className="py-1.5 px-2">Medicine</th>
+                              <th className="py-1.5 px-2">Dosage</th>
+                              <th className="py-1.5 px-2">Schedule</th>
+                              <th className="py-1.5 px-2">Duration</th>
+                              <th className="py-1.5 px-2">Instructions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                            {patientSummaryData.medicine_schedule.map((med: any, i: number) => (
+                              <tr key={i} className="hover:bg-slate-900/50">
+                                <td className="py-2 px-2 font-semibold text-white">{med.medication}</td>
+                                <td className="py-2 px-2 font-mono text-teal-300">{med.dose_strength}</td>
+                                <td className="py-2 px-2">{med.timing_frequency}</td>
+                                <td className="py-2 px-2 text-slate-400">{med.duration}</td>
+                                <td className="py-2 px-2 text-slate-300">{med.instructions}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500 italic text-xs">No approved medications to schedule.</p>
+                    )}
+                  </div>
+
+                  {/* FOLLOW-UP INSTRUCTIONS */}
+                  <div className="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-semibold text-teal-400 uppercase tracking-wider">
+                      Follow-up & Instructions
+                    </h4>
+                    <p className="text-slate-200 leading-relaxed text-xs">
+                      {patientSummaryData.follow_up_instructions || "Follow-up as advised by your physician."}
+                    </p>
+                  </div>
+
+                  {reminderMessage && (
+                    <div className="bg-emerald-950/60 border border-emerald-800 rounded-xl p-3 text-xs text-emerald-300 flex items-center gap-2">
+                      <CheckCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{reminderMessage}</span>
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+
+            {/* FOOTER ACTIONS */}
+            <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
+              <button
+                onClick={handleCreateReminders}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 text-xs font-semibold flex items-center gap-2 transition-all"
+              >
+                <CalendarPlus className="w-4 h-4 text-teal-400" />
+                <span>Create Follow-up Reminders</span>
+              </button>
+              <button
+                onClick={() => setShowSummaryModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition-all"
+              >
+                Close (Esc)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
