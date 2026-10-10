@@ -8,8 +8,13 @@ from pydantic import BaseModel
 
 from app.db.session import get_db
 from app.db.models import Encounter, Prescription, PrescriptionItem, Patient, User
-from app.schemas.prescription import PrescriptionResponse, PrescriptionItemResponse
+from app.schemas.prescription import (
+    PrescriptionResponse,
+    PrescriptionItemResponse,
+    PrescriptionApprovalRequest
+)
 from app.core.security import get_current_user, record_audit, require_role
+from app.services.drug_safety import get_drug_safety_service
 
 router = APIRouter(tags=["Prescriptions"])
 
@@ -20,8 +25,17 @@ def calculate_rx_integrity_hash(rx: Prescription, items: List[PrescriptionItem])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-class PrescriptionApprovalRequest(BaseModel):
-    acknowledge_warnings: bool = False
+class PrescriptionItemUpdateRequest(BaseModel):
+    medicine_name: Optional[str] = None
+    strength: Optional[str] = None
+    dose: Optional[str] = None
+    route: Optional[str] = None
+    frequency: Optional[str] = None
+    duration: Optional[str] = None
+    quantity: Optional[str] = None
+    instructions: Optional[str] = None
+    status: Optional[str] = None
+    confidence: Optional[str] = None
 
 
 @router.get("/encounters/{encounter_id}/prescriptions", response_model=List[PrescriptionResponse])
@@ -37,15 +51,117 @@ def get_encounter_prescriptions(
     if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
+    patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
     prescriptions = db.query(Prescription).filter(Prescription.encounter_id == encounter_id).order_by(Prescription.version.desc()).all()
+    safety_svc = get_drug_safety_service()
+
     results = []
     for p in prescriptions:
         resp = PrescriptionResponse.model_validate(p)
         if p.status == "approved" and p.integrity_hash:
             computed = calculate_rx_integrity_hash(p, p.items)
             resp.is_tampered = (computed != p.integrity_hash)
+
+        # Run safety evaluation on prescription items
+        raw_items = [
+            {
+                "medicine_name": it.medicine_name,
+                "strength": it.strength,
+                "dose": it.dose,
+                "route": it.route,
+                "frequency": it.frequency,
+                "duration": it.duration,
+                "status": it.status,
+                "confidence": it.confidence
+            }
+            for it in p.items
+        ]
+        eval_res = safety_svc.evaluate_prescription_safety(
+            raw_items,
+            patient_allergies=patient.known_allergies if patient else None
+        )
+        resp.blocking_warnings = eval_res["blocking_warnings"]
+        resp.non_blocking_warnings = eval_res["non_blocking_warnings"]
+        resp.has_blocking_warnings = len(eval_res["blocking_warnings"]) > 0
+
+        # Annotate item candidate lists for UI
+        ambig_map = {a["query"].lower(): a for a in eval_res["ambiguous_drugs"]}
+        for it_resp in resp.items:
+            m_lower = it_resp.medicine_name.lower()
+            if m_lower in ambig_map:
+                it_resp.is_ambiguous = True
+                it_resp.candidate_medicines = ambig_map[m_lower]["candidates"]
+                it_resp.warnings = [ambig_map[m_lower]["warning"]]
+
         results.append(resp)
     return results
+
+
+@router.put("/prescription-items/{item_id}", response_model=PrescriptionItemResponse)
+def update_prescription_item(
+    item_id: uuid.UUID,
+    item_data: PrescriptionItemUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["doctor"])),
+    request: Request = None
+):
+    item = db.query(PrescriptionItem).filter(PrescriptionItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription item not found")
+
+    prescription = db.query(Prescription).filter(Prescription.id == item.prescription_id).first()
+    encounter = db.query(Encounter).filter(Encounter.id == prescription.encounter_id).first()
+    if encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    # RULE 1: Approved records are immutable
+    if prescription.status == "approved":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forbidden: Cannot edit items of an approved prescription. Approved records are immutable."
+        )
+
+    # Apply doctor corrections
+    if item_data.medicine_name is not None:
+        item.medicine_name = item_data.medicine_name.strip()
+    if item_data.strength is not None:
+        item.strength = item_data.strength.strip()
+    if item_data.dose is not None:
+        item.dose = item_data.dose.strip()
+    if item_data.route is not None:
+        item.route = item_data.route.strip()
+    if item_data.frequency is not None:
+        item.frequency = item_data.frequency.strip()
+    if item_data.duration is not None:
+        item.duration = item_data.duration.strip()
+    if item_data.quantity is not None:
+        item.quantity = item_data.quantity.strip()
+    if item_data.instructions is not None:
+        item.instructions = item_data.instructions.strip()
+    if item_data.status is not None:
+        item.status = item_data.status.strip()
+    if item_data.confidence is not None:
+        item.confidence = item_data.confidence.strip()
+
+    # Recalculate missing fields flag
+    item.has_missing_fields = not bool(item.dose and item.frequency and item.duration)
+    if not item.has_missing_fields:
+        item.missing_fields_flag = None
+
+    db.commit()
+    db.refresh(item)
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="UPDATE_PRESCRIPTION_ITEM",
+        resource_type="PRESCRIPTION_ITEM",
+        resource_id=str(item.id),
+        request=request,
+        details={"medicine_name": item.medicine_name, "dose": item.dose}
+    )
+
+    return PrescriptionItemResponse.model_validate(item)
 
 
 @router.post("/prescriptions/{prescription_id}/approve", response_model=PrescriptionResponse)
@@ -78,28 +194,57 @@ def approve_prescription(
     if prescription.status == "approved":
         return PrescriptionResponse.model_validate(prescription)
 
-    # Check for blocking warnings, missing fields, and unverified low-confidence items
     items = db.query(PrescriptionItem).filter(PrescriptionItem.prescription_id == prescription.id).all()
-    blocking_warnings = []
     patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
-    patient_allergies = (patient.known_allergies or "").lower() if patient else ""
+    patient_allergies = patient.known_allergies if patient else None
 
+    # Comprehensive Drug Safety Checks via DrugSafetyService
+    safety_svc = get_drug_safety_service()
+    raw_items = [
+        {
+            "medicine_name": it.medicine_name,
+            "strength": it.strength,
+            "dose": it.dose,
+            "route": it.route,
+            "frequency": it.frequency,
+            "duration": it.duration,
+            "status": it.status,
+            "confidence": it.confidence
+        }
+        for it in items
+    ]
+    eval_res = safety_svc.evaluate_prescription_safety(
+        raw_items,
+        patient_allergies=patient_allergies
+    )
+
+    blocking_warnings = list(eval_res["blocking_warnings"])
+    non_blocking_warnings = list(eval_res["non_blocking_warnings"])
+
+    # Also check unverified low-confidence quote items
     for item in items:
-        if item.has_missing_fields:
-            blocking_warnings.append(f"Incomplete medication order: {item.medicine_name} is missing required dose or frequency.")
-        if "penicillin" in patient_allergies and any(beta in item.medicine_name.lower() for beta in ["amoxicillin", "penicillin", "ampicillin"]):
-            blocking_warnings.append(f"ALLERGY WARNING: {item.medicine_name} conflicts with patient reported penicillin sensitivity.")
         if item.confidence == "low":
-            blocking_warnings.append(f"LOW CONFIDENCE EVIDENCE: {item.medicine_name} has unverified quote citations. Explicit confirmation required.")
+            blocking_warnings.append(f"LOW CONFIDENCE EVIDENCE: '{item.medicine_name}' has unverified quote citations. Explicit confirmation required.")
 
-    if blocking_warnings and not approval_data.acknowledge_warnings:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "message": "Prescription has unresolved safety warnings. Explicit doctor acknowledgment required to proceed.",
-                "warnings": blocking_warnings
-            }
-        )
+    # STAGE B RULE 4: Blocking warnings prevent approval unless explicitly acknowledged with a typed reason
+    if blocking_warnings:
+        if not approval_data.acknowledge_warnings:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "message": "Prescription has unresolved safety warnings. Explicit doctor acknowledgment required to proceed.",
+                    "warnings": blocking_warnings,
+                    "blocking_warnings": blocking_warnings,
+                    "non_blocking_warnings": non_blocking_warnings
+                }
+            )
+
+        # Doctor chose to acknowledge: MUST provide a typed clinical reason >= 10 chars
+        if not approval_data.acknowledgment_reason or len(approval_data.acknowledgment_reason.strip()) < 10:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A detailed clinical acknowledgment reason (minimum 10 characters) is strictly required to override blocking safety warnings."
+            )
 
     prescription.status = "approved"
     prescription.approved_by_id = current_user.id
@@ -108,10 +253,12 @@ def approve_prescription(
     db.commit()
     db.refresh(prescription)
 
+    audit_action = "APPROVE_PRESCRIPTION_WITH_OVERRIDE" if (blocking_warnings and approval_data.acknowledge_warnings) else "APPROVE_PRESCRIPTION"
+
     record_audit(
         db=db,
         user=current_user,
-        action="APPROVE_PRESCRIPTION",
+        action=audit_action,
         resource_type="PRESCRIPTION",
         resource_id=str(prescription.id),
         request=request,
@@ -119,8 +266,14 @@ def approve_prescription(
             "version": prescription.version,
             "approved_by": str(current_user.id),
             "acknowledged_warnings": approval_data.acknowledge_warnings,
+            "acknowledgment_reason": approval_data.acknowledgment_reason if approval_data.acknowledge_warnings else None,
+            "overridden_warnings": blocking_warnings if approval_data.acknowledge_warnings else [],
             "integrity_hash": prescription.integrity_hash
         }
     )
 
-    return PrescriptionResponse.model_validate(prescription)
+    resp = PrescriptionResponse.model_validate(prescription)
+    resp.blocking_warnings = blocking_warnings
+    resp.non_blocking_warnings = non_blocking_warnings
+    resp.has_blocking_warnings = len(blocking_warnings) > 0
+    return resp

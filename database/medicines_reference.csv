@@ -1,0 +1,41 @@
+generic_name,brand_names,allowed_forms,min_adult_dose_mg,max_adult_dose_mg,typical_frequency,typical_route
+Amoxicillin,Amoxil|Mox|Trimox,capsule|tablet|suspension,250,1000,Every 8 hours|Every 12 hours,Oral
+Amoxicillin-Clavulanate,Augmentin|Clavam,tablet|suspension,375,1000,Every 8 hours|Every 12 hours,Oral
+Azithromycin,Zithromax|Azithral|Z-Pak,tablet|capsule|suspension,250,500,Once daily,Oral
+Ciprofloxacin,Cipro|Ciplox,tablet|injection|eye drops,250,750,Every 12 hours,Oral
+Ceftriaxone,Rocephin|Monocef,injection,500,2000,Once daily|Every 12 hours,Intravenous|Intramuscular
+Cefuroxime,Ceftin|Cetil,tablet|suspension,250,500,Every 12 hours,Oral
+Cephalexin,Keflex|Sporidex,capsule|suspension,250,1000,Every 6 hours,Oral
+Paracetamol,Tylenol|Dolo|Calpol|Panadol|Acetaminophen,tablet|syrup|suppository|injection,325,1000,Every 4 to 6 hours,Oral|Intravenous
+Ibuprofen,Advil|Motrin|Brufen,tablet|suspension,200,800,Every 6 to 8 hours,Oral
+Dextromethorphan,Benylin|Robitussin|Delsym,syrup|lozenge,10,30,Every 6 to 8 hours,Oral
+Metformin,Glucophage|Glycomet,tablet,500,2000,Once daily|Twice daily,Oral
+Lisinopril,Zestril|Prinivil,tablet,2.5,40,Once daily,Oral
+Amlodipine,Norvasc|Amlong,tablet,2.5,10,Once daily,Oral
+Atorvastatin,Lipitor|Atorva,tablet,10,80,Once daily at bedtime,Oral
+Cetirizine,Zyrtec|Cetzine,tablet|syrup,5,10,Once daily,Oral
+Zyprexa,Olanzapine,tablet|injection,2.5,20,Once daily,Oral
+Omeprazole,Prilosec|Omez,capsule,10,40,Once daily before breakfast,Oral
+Pantoprazole,Protonix|Pan,tablet|injection,20,40,Once daily before food,Oral
+Albuterol,Ventolin|ProAir|Asthalin|Salbutamol,inhaler|nebulizer,2,4,Every 4 to 6 hours as needed,Inhalation
+Prednisone,Deltasone,tablet,5,60,Once daily in morning,Oral
+Prednisolone,Prelone|Omnipred,syrup|tablet,5,60,Once daily,Oral
+Penicillin V,Veetids|Pen-VK,tablet,250,500,Every 6 hours,Oral
+Levofloxacin,Levaquin|L-Cin,tablet|injection,250,750,Once daily,Oral
+Doxycycline,Vibramycin|Doxinate,capsule|tablet,50,200,Every 12 hours|Once daily,Oral
+Tramadol,Ultram,tablet,50,100,Every 4 to 6 hours as needed,Oral
+Hydrochlorothiazide,Microzide|Esidrix,tablet,12.5,50,Once daily,Oral
+Metoprolol,Lopressor|Toprol-XL|Betaloc,tablet,25,200,Once daily|Twice daily,Oral
+Losartan,Cozaar|Repace,tablet,25,100,Once daily,Oral
+Montelukast,Singulair|Montair,tablet,10,10,Once daily at bedtime,Oral
+Gabapentin,Neurontin,capsule|tablet,100,1200,Three times daily,Oral
+Clopidogrel,Plavix|Deplatt,tablet,75,75,Once daily,Oral
+Aspirin,Bayer|Ecosprin,tablet,75,325,Once daily,Oral
+Warfarin,Coumadin,tablet,1,10,Once daily,Oral
+Apixaban,Eliquis,tablet,2.5,10,Twice daily,Oral
+Hydralazine,Apresoline,tablet|injection,10,50,Three to four times daily,Oral
+Hydroxyzine,Atarax|Vistaril,tablet|syrup,10,50,Three to four times daily as needed,Oral
+Celebrex,Celecoxib,capsule,100,200,Once daily|Twice daily,Oral
+Celexa,Citalopram,tablet,10,40,Once daily,Oral
+Insulin Glargine,Lantus|Basaglar,injection,10,80,Once daily,Subcutaneous
+Codeine,Tylenol-3|Codeine Sulfate,tablet,15,60,Every 4 hours as needed,Oral

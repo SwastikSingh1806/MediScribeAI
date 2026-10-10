@@ -161,6 +161,11 @@ def test_mock_data_approval_and_pdf_export_rejection():
 
     try:
         enc_id = uuid.UUID("c0000000-0000-0000-0000-000000000001")
+        db.execute(text("DELETE FROM mediscribe.prescription_items WHERE prescription_id IN (SELECT id FROM mediscribe.prescriptions WHERE encounter_id = 'c0000000-0000-0000-0000-000000000001' AND version = 88)"))
+        db.execute(text("DELETE FROM mediscribe.prescriptions WHERE encounter_id = 'c0000000-0000-0000-0000-000000000001' AND version = 88"))
+        db.execute(text("DELETE FROM mediscribe.clinical_notes WHERE encounter_id = 'c0000000-0000-0000-0000-000000000001' AND version = 88"))
+        db.commit()
+
         mock_note = ClinicalNote(
             id=uuid.uuid4(),
             encounter_id=enc_id,

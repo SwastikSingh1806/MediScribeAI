@@ -22,6 +22,9 @@ class PrescriptionItemBase(BaseModel):
     end_time: Optional[float] = None
     status: str = "stated_by_doctor"
     confidence: str = "high"
+    candidate_medicines: Optional[List[str]] = []
+    is_ambiguous: bool = False
+    warnings: Optional[List[str]] = []
 
 
 class PrescriptionItemResponse(PrescriptionItemBase):
@@ -30,6 +33,11 @@ class PrescriptionItemResponse(PrescriptionItemBase):
     id: uuid.UUID
     prescription_id: uuid.UUID
     created_at: datetime
+
+
+class PrescriptionApprovalRequest(BaseModel):
+    acknowledge_warnings: bool = False
+    acknowledgment_reason: Optional[str] = None
 
 
 class PrescriptionResponse(BaseModel):
@@ -47,4 +55,6 @@ class PrescriptionResponse(BaseModel):
     approved_at: Optional[datetime] = None
     created_at: datetime
     items: List[PrescriptionItemResponse] = []
-
+    blocking_warnings: Optional[List[str]] = []
+    non_blocking_warnings: Optional[List[str]] = []
+    has_blocking_warnings: bool = False

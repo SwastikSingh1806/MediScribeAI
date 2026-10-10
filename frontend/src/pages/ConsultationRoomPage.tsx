@@ -303,13 +303,26 @@ export const ConsultationRoomPage: React.FC = () => {
       alert("MOCK RESTRICTION: Sample or mock prescriptions cannot be approved as real medical records.");
       return;
     }
+
+    let acknowledgmentReason: string | undefined = undefined;
+    if (prescription.blocking_warnings && prescription.blocking_warnings.length > 0) {
+      const reason = prompt(
+        `CRITICAL CLINICAL SAFETY WARNINGS:\n\n${prescription.blocking_warnings.join("\n")}\n\nTo override and approve, enter your typed clinical justification (minimum 10 characters):`
+      );
+      if (!reason || reason.trim().length < 10) {
+        alert("Prescription approval aborted: A typed clinical justification (minimum 10 characters) is required to override blocking safety warnings.");
+        return;
+      }
+      acknowledgmentReason = reason.trim();
+    }
+
     setIsApprovingRx(true);
     try {
-      const approved = await api.approvePrescription(prescription.id, true);
+      const approved = await api.approvePrescription(prescription.id, true, acknowledgmentReason);
       setPrescription(approved);
       alert(`Prescription order approved and signed by attending physician.`);
     } catch (err: any) {
-      alert(err.detail || "Approval failed.");
+      alert(err.detail?.message || err.detail || "Approval failed.");
     } finally {
       setIsApprovingRx(false);
     }
@@ -788,16 +801,59 @@ export const ConsultationRoomPage: React.FC = () => {
                       </span>
                     </div>
 
+                    {/* Stage B: Clinical Safety Warnings */}
+                    {prescription.blocking_warnings && prescription.blocking_warnings.length > 0 && (
+                      <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-800 text-[11px] text-red-200 space-y-1">
+                        <div className="flex items-center gap-1 font-bold text-red-400">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>BLOCKING CLINICAL SAFETY WARNINGS:</span>
+                        </div>
+                        {prescription.blocking_warnings.map((bw, idx) => (
+                          <p key={idx} className="leading-snug">• {bw}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {prescription.non_blocking_warnings && prescription.non_blocking_warnings.length > 0 && (
+                      <div className="p-2.5 rounded-lg bg-amber-950/40 border border-amber-800/80 text-[11px] text-amber-200 space-y-1">
+                        <div className="flex items-center gap-1 font-semibold text-amber-400">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          <span>Clinical Advisories:</span>
+                        </div>
+                        {prescription.non_blocking_warnings.map((nbw, idx) => (
+                          <p key={idx} className="leading-snug">• {nbw}</p>
+                        ))}
+                      </div>
+                    )}
+
                     {prescription.items.map((item) => (
                       <div key={item.id} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-white">{item.medicine_name}</span>
-                          <span className="text-slate-400 font-mono">{item.dose} • {item.route}</span>
+                          <span className="text-slate-400 font-mono">{item.dose || "Dose Unspecified"} • {item.route || "Oral"}</span>
                         </div>
                         <div className="text-slate-400 mt-1">
-                          Frequency: <span className="text-slate-200">{item.frequency}</span> • Duration: <span className="text-slate-200">{item.duration}</span>
+                          Frequency: <span className="text-slate-200">{item.frequency || "Not stated"}</span> • Duration: <span className="text-slate-200">{item.duration || "Not stated"}</span>
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{item.instructions}</p>
+                        {item.instructions && (
+                          <p className="text-[11px] text-slate-500 mt-0.5">{item.instructions}</p>
+                        )}
+
+                        {/* Look-alike / Ambiguous Warning */}
+                        {item.is_ambiguous && (
+                          <div className="mt-1.5 p-1.5 rounded bg-red-900/50 border border-red-700/60 text-[11px] text-red-200">
+                            <span className="font-bold text-red-400">⚠️ Possible Look-Alike / Misheard Drug: </span>
+                            Candidates: {item.candidate_medicines?.join(", ")}. Doctor confirmation required.
+                          </div>
+                        )}
+
+                        {/* Patient Suggested Warning */}
+                        {item.status === "patient_suggested" && (
+                          <div className="mt-1.5 p-1.5 rounded bg-amber-900/40 border border-amber-700/60 text-[11px] text-amber-200">
+                            <span className="font-bold text-amber-400">⚠️ Patient-Suggested Order: </span>
+                            Requested by patient; requires explicit attending doctor validation.
+                          </div>
+                        )}
                       </div>
                     ))}
 

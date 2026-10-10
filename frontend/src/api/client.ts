@@ -104,6 +104,9 @@ export interface PrescriptionItem {
   end_time?: number;
   status?: string;
   confidence?: "high" | "medium" | "low";
+  candidate_medicines?: string[];
+  is_ambiguous?: boolean;
+  warnings?: string[];
 }
 
 export interface Prescription {
@@ -117,6 +120,9 @@ export interface Prescription {
   is_tampered?: boolean;
   approved_at?: string;
   items: PrescriptionItem[];
+  blocking_warnings?: string[];
+  non_blocking_warnings?: string[];
+  has_blocking_warnings?: boolean;
 }
 
 export interface ClinicalNote {
@@ -332,10 +338,16 @@ export const api = {
   getPrescriptions: (encounterId: string) =>
     apiRequest<Prescription[]>(`/encounters/${encounterId}/prescriptions`),
 
-  approvePrescription: (prescriptionId: string, acknowledge_warnings: boolean = true) =>
+  approvePrescription: (prescriptionId: string, acknowledge_warnings: boolean = true, acknowledgment_reason?: string) =>
     apiRequest<Prescription>(`/prescriptions/${prescriptionId}/approve`, {
       method: "POST",
-      body: JSON.stringify({ acknowledge_warnings }),
+      body: JSON.stringify({ acknowledge_warnings, acknowledgment_reason }),
+    }),
+
+  updatePrescriptionItem: (itemId: string, data: Partial<PrescriptionItem>) =>
+    apiRequest<PrescriptionItem>(`/prescription-items/${itemId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
     }),
 
   exportNotePDF: (noteId: string) =>
