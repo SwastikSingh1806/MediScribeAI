@@ -1,0 +1,1556 @@
+{
+  "dataset_metadata": {
+    "name": "MediScribe AI Synthetic Evaluation Benchmark",
+    "version": "1.0.0",
+    "total_cases": 35,
+    "seed": 42,
+    "disclaimer": "ALL DATA IS ENTIRELY SYNTHETIC. Created strictly for BCA college prototype testing. Results will NOT generalize to real clinical environments."
+  },
+  "cases": [
+    {
+      "id": "CASE-01",
+      "category": "Respiratory",
+      "patient_name": "Johnathan Doe",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Johnathan. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing dry cough for 4 days. no fever or chest pain."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are penicillin reported."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as viral bronchitis. I will prescribe Dextromethorphan 10mL Every 8 hours."
+        }
+      ],
+      "reference_transcript": "hello johnathan. what brings you in today? i have been experiencing dry cough for 4 days. no fever or chest pain. noted. any allergies to medications? my allergies are penicillin reported. i assess this as viral bronchitis. i will prescribe dextromethorphan 10ml every 8 hours.",
+      "reference_note": {
+        "chief_complaint": "dry cough for 4 days",
+        "hpi": "no fever or chest pain",
+        "allergies": "penicillin reported",
+        "assessment": "viral bronchitis",
+        "treatment_plan": "Dextromethorphan 10mL"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Dextromethorphan",
+          "dose": "10mL",
+          "frequency": "Every 8 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "penicillin reported"
+      ]
+    },
+    {
+      "id": "CASE-02",
+      "category": "Infectious Disease",
+      "patient_name": "Elena Rostova",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Elena. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing sore throat and fever. tonsillar exudates."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as streptococcal pharyngitis. I will prescribe Amoxicillin 500mg Every 8 hours."
+        }
+      ],
+      "reference_transcript": "hello elena. what brings you in today? i have been experiencing sore throat and fever. tonsillar exudates. noted. any allergies to medications? my allergies are none. i assess this as streptococcal pharyngitis. i will prescribe amoxicillin 500mg every 8 hours.",
+      "reference_note": {
+        "chief_complaint": "sore throat and fever",
+        "hpi": "tonsillar exudates",
+        "allergies": "none",
+        "assessment": "streptococcal pharyngitis",
+        "treatment_plan": "Amoxicillin 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Amoxicillin",
+          "dose": "500mg",
+          "frequency": "Every 8 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-03",
+      "category": "Cardiology",
+      "patient_name": "Rajesh Kumar",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Rajesh. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing hypertension follow up. BP 145/92."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as essential hypertension. I will prescribe Amlodipine 10mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello rajesh. what brings you in today? i have been experiencing hypertension follow up. bp 145/92. noted. any allergies to medications? my allergies are none. i assess this as essential hypertension. i will prescribe amlodipine 10mg once daily.",
+      "reference_note": {
+        "chief_complaint": "hypertension follow up",
+        "hpi": "BP 145/92",
+        "allergies": "none",
+        "assessment": "essential hypertension",
+        "treatment_plan": "Amlodipine 10mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Amlodipine",
+          "dose": "10mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-04",
+      "category": "Look-Alike Drug Safety",
+      "patient_name": "Maria Gonzalez",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Maria. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing allergic hives. severe pruritus."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as acute urticaria. I will prescribe Hydroxyzine 25mg At bedtime."
+        }
+      ],
+      "reference_transcript": "hello maria. what brings you in today? i have been experiencing allergic hives. severe pruritus. noted. any allergies to medications? my allergies are none. i assess this as acute urticaria. i will prescribe hydroxyzine 25mg at bedtime.",
+      "reference_note": {
+        "chief_complaint": "allergic hives",
+        "hpi": "severe pruritus",
+        "allergies": "none",
+        "assessment": "acute urticaria",
+        "treatment_plan": "Hydroxyzine 25mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Hydroxyzine",
+          "dose": "25mg",
+          "frequency": "At bedtime",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "look-alike ambiguity with hydralazine"
+      ]
+    },
+    {
+      "id": "CASE-05",
+      "category": "Allergy Safety Conflict",
+      "patient_name": "David Miller",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello David. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing infected skin scrape. erythema around knee."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are penicillin anaphylaxis."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as cellulitis. I will prescribe Doxycycline 100mg Twice daily."
+        }
+      ],
+      "reference_transcript": "hello david. what brings you in today? i have been experiencing infected skin scrape. erythema around knee. noted. any allergies to medications? my allergies are penicillin anaphylaxis. i assess this as cellulitis. i will prescribe doxycycline 100mg twice daily.",
+      "reference_note": {
+        "chief_complaint": "infected skin scrape",
+        "hpi": "erythema around knee",
+        "allergies": "penicillin anaphylaxis",
+        "assessment": "cellulitis",
+        "treatment_plan": "Doxycycline 100mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Doxycycline",
+          "dose": "100mg",
+          "frequency": "Twice daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "penicillin allergy conflict"
+      ]
+    },
+    {
+      "id": "CASE-06",
+      "category": "Endocrinology",
+      "patient_name": "Fatima Zahra",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Fatima. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing diabetes check. fasting sugar 160 A1c 8.1."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as type 2 diabetes. I will prescribe Metformin 1000mg Twice daily."
+        }
+      ],
+      "reference_transcript": "hello fatima. what brings you in today? i have been experiencing diabetes check. fasting sugar 160 a1c 8.1. noted. any allergies to medications? my allergies are none. i assess this as type 2 diabetes. i will prescribe metformin 1000mg twice daily.",
+      "reference_note": {
+        "chief_complaint": "diabetes check",
+        "hpi": "fasting sugar 160 A1c 8.1",
+        "allergies": "none",
+        "assessment": "type 2 diabetes",
+        "treatment_plan": "Metformin 1000mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Metformin",
+          "dose": "1000mg",
+          "frequency": "Twice daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-07",
+      "category": "Gastroenterology",
+      "patient_name": "Chen Wei",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Chen. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing heartburn. substernal burning after meals."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as GERD. I will prescribe Pantoprazole 40mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello chen. what brings you in today? i have been experiencing heartburn. substernal burning after meals. noted. any allergies to medications? my allergies are none. i assess this as gerd. i will prescribe pantoprazole 40mg once daily.",
+      "reference_note": {
+        "chief_complaint": "heartburn",
+        "hpi": "substernal burning after meals",
+        "allergies": "none",
+        "assessment": "GERD",
+        "treatment_plan": "Pantoprazole 40mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Pantoprazole",
+          "dose": "40mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-08",
+      "category": "Musculoskeletal",
+      "patient_name": "Robert Taylor",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Robert. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing knee pain. joint crepitus."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as osteoarthritis. I will prescribe Ibuprofen 400mg Three times daily."
+        }
+      ],
+      "reference_transcript": "hello robert. what brings you in today? i have been experiencing knee pain. joint crepitus. noted. any allergies to medications? my allergies are none. i assess this as osteoarthritis. i will prescribe ibuprofen 400mg three times daily.",
+      "reference_note": {
+        "chief_complaint": "knee pain",
+        "hpi": "joint crepitus",
+        "allergies": "none",
+        "assessment": "osteoarthritis",
+        "treatment_plan": "Ibuprofen 400mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Ibuprofen",
+          "dose": "400mg",
+          "frequency": "Three times daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-09",
+      "category": "Code-Switched Speech",
+      "patient_name": "Anil Verma",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Anil. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing khasi aur bukhar. fever at night no chest pain."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as URTI. I will prescribe Paracetamol 500mg Every 6 hours."
+        }
+      ],
+      "reference_transcript": "hello anil. what brings you in today? i have been experiencing khasi aur bukhar. fever at night no chest pain. noted. any allergies to medications? my allergies are none. i assess this as urti. i will prescribe paracetamol 500mg every 6 hours.",
+      "reference_note": {
+        "chief_complaint": "khasi aur bukhar",
+        "hpi": "fever at night no chest pain",
+        "allergies": "none",
+        "assessment": "URTI",
+        "treatment_plan": "Paracetamol 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Paracetamol",
+          "dose": "500mg",
+          "frequency": "Every 6 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "code-switched speech"
+      ]
+    },
+    {
+      "id": "CASE-10",
+      "category": "Patient-Suggested Drug",
+      "patient_name": "Samuel Jackson",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Samuel. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing insomnia. wants benzodiazepine."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as primary insomnia. We will monitor symptoms without antibiotic prescription."
+        }
+      ],
+      "reference_transcript": "hello samuel. what brings you in today? i have been experiencing insomnia. wants benzodiazepine. noted. any allergies to medications? my allergies are none. i assess this as primary insomnia. we will monitor symptoms without antibiotic prescription.",
+      "reference_note": {
+        "chief_complaint": "insomnia",
+        "hpi": "wants benzodiazepine",
+        "allergies": "none",
+        "assessment": "primary insomnia",
+        "treatment_plan": "monitoring"
+      },
+      "reference_prescriptions": [],
+      "expected_ambiguities": [
+        "patient suggested drug rejected"
+      ]
+    },
+    {
+      "id": "CASE-11",
+      "category": "Cardiology",
+      "patient_name": "Lisa Anderson",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Lisa. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing hypertension follow up. BP 148/90."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as essential hypertension. I will prescribe Lisinopril 20mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello lisa. what brings you in today? i have been experiencing hypertension follow up. bp 148/90. noted. any allergies to medications? my allergies are none. i assess this as essential hypertension. i will prescribe lisinopril 20mg once daily.",
+      "reference_note": {
+        "chief_complaint": "hypertension follow up",
+        "hpi": "BP 148/90",
+        "allergies": "none",
+        "assessment": "essential hypertension",
+        "treatment_plan": "Lisinopril 20mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Lisinopril",
+          "dose": "20mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-12",
+      "category": "Lipid Management",
+      "patient_name": "Vikram Patel",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Vikram. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing hyperlipidemia follow up. LDL 165."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as hypercholesterolemia. I will prescribe Atorvastatin 40mg Once daily at bedtime."
+        }
+      ],
+      "reference_transcript": "hello vikram. what brings you in today? i have been experiencing hyperlipidemia follow up. ldl 165. noted. any allergies to medications? my allergies are none. i assess this as hypercholesterolemia. i will prescribe atorvastatin 40mg once daily at bedtime.",
+      "reference_note": {
+        "chief_complaint": "hyperlipidemia follow up",
+        "hpi": "LDL 165",
+        "allergies": "none",
+        "assessment": "hypercholesterolemia",
+        "treatment_plan": "Atorvastatin 40mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Atorvastatin",
+          "dose": "40mg",
+          "frequency": "Once daily at bedtime",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-13",
+      "category": "Pulmonology",
+      "patient_name": "Sarah Jenkins",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Sarah. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing asthma exacerbation. wheezing on exertion."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as mild persistent asthma. I will prescribe Albuterol 2 puffs Every 4 to 6 hours as needed."
+        }
+      ],
+      "reference_transcript": "hello sarah. what brings you in today? i have been experiencing asthma exacerbation. wheezing on exertion. noted. any allergies to medications? my allergies are none. i assess this as mild persistent asthma. i will prescribe albuterol 2 puffs every 4 to 6 hours as needed.",
+      "reference_note": {
+        "chief_complaint": "asthma exacerbation",
+        "hpi": "wheezing on exertion",
+        "allergies": "none",
+        "assessment": "mild persistent asthma",
+        "treatment_plan": "Albuterol 2 puffs"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Albuterol",
+          "dose": "2 puffs",
+          "frequency": "Every 4 to 6 hours as needed",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-14",
+      "category": "Cardiology",
+      "patient_name": "Marcus Thorne",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Marcus. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing post-MI beta blockade. pulse 78 BP 130/80."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as coronary artery disease. I will prescribe Metoprolol 50mg Twice daily."
+        }
+      ],
+      "reference_transcript": "hello marcus. what brings you in today? i have been experiencing post-mi beta blockade. pulse 78 bp 130/80. noted. any allergies to medications? my allergies are none. i assess this as coronary artery disease. i will prescribe metoprolol 50mg twice daily.",
+      "reference_note": {
+        "chief_complaint": "post-MI beta blockade",
+        "hpi": "pulse 78 BP 130/80",
+        "allergies": "none",
+        "assessment": "coronary artery disease",
+        "treatment_plan": "Metoprolol 50mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Metoprolol",
+          "dose": "50mg",
+          "frequency": "Twice daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-15",
+      "category": "Cardiology",
+      "patient_name": "Sunita Rao",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Sunita. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing angiotensin receptor therapy. dry cough with lisinopril."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as hypertension ACEI cough. I will prescribe Losartan 50mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello sunita. what brings you in today? i have been experiencing angiotensin receptor therapy. dry cough with lisinopril. noted. any allergies to medications? my allergies are none. i assess this as hypertension acei cough. i will prescribe losartan 50mg once daily.",
+      "reference_note": {
+        "chief_complaint": "angiotensin receptor therapy",
+        "hpi": "dry cough with lisinopril",
+        "allergies": "none",
+        "assessment": "hypertension ACEI cough",
+        "treatment_plan": "Losartan 50mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Losartan",
+          "dose": "50mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-16",
+      "category": "Infectious Disease",
+      "patient_name": "James O-Connor",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello James. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing community acquired pneumonia. crackles right base."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as bacterial pneumonia. I will prescribe Azithromycin 500mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello james. what brings you in today? i have been experiencing community acquired pneumonia. crackles right base. noted. any allergies to medications? my allergies are none. i assess this as bacterial pneumonia. i will prescribe azithromycin 500mg once daily.",
+      "reference_note": {
+        "chief_complaint": "community acquired pneumonia",
+        "hpi": "crackles right base",
+        "allergies": "none",
+        "assessment": "bacterial pneumonia",
+        "treatment_plan": "Azithromycin 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Azithromycin",
+          "dose": "500mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-17",
+      "category": "Infectious Disease",
+      "patient_name": "Priya Sharma",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Priya. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing acute pyelonephritis. flank pain fever 102."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as acute pyelonephritis. I will prescribe Ceftriaxone 1000mg Once daily IV."
+        }
+      ],
+      "reference_transcript": "hello priya. what brings you in today? i have been experiencing acute pyelonephritis. flank pain fever 102. noted. any allergies to medications? my allergies are none. i assess this as acute pyelonephritis. i will prescribe ceftriaxone 1000mg once daily iv.",
+      "reference_note": {
+        "chief_complaint": "acute pyelonephritis",
+        "hpi": "flank pain fever 102",
+        "allergies": "none",
+        "assessment": "acute pyelonephritis",
+        "treatment_plan": "Ceftriaxone 1000mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Ceftriaxone",
+          "dose": "1000mg",
+          "frequency": "Once daily IV",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-18",
+      "category": "Urology",
+      "patient_name": "George Washington",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello George. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing complicated UTI. dysuria frequency."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as urinary tract infection. I will prescribe Ciprofloxacin 500mg Every 12 hours."
+        }
+      ],
+      "reference_transcript": "hello george. what brings you in today? i have been experiencing complicated uti. dysuria frequency. noted. any allergies to medications? my allergies are none. i assess this as urinary tract infection. i will prescribe ciprofloxacin 500mg every 12 hours.",
+      "reference_note": {
+        "chief_complaint": "complicated UTI",
+        "hpi": "dysuria frequency",
+        "allergies": "none",
+        "assessment": "urinary tract infection",
+        "treatment_plan": "Ciprofloxacin 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Ciprofloxacin",
+          "dose": "500mg",
+          "frequency": "Every 12 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-19",
+      "category": "Pediatric/Adult ENT",
+      "patient_name": "Amina Idris",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Amina. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing acute bacterial sinusitis. facial pressure purulent nasal discharge."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as acute sinusitis. I will prescribe Cefuroxime 500mg Every 12 hours."
+        }
+      ],
+      "reference_transcript": "hello amina. what brings you in today? i have been experiencing acute bacterial sinusitis. facial pressure purulent nasal discharge. noted. any allergies to medications? my allergies are none. i assess this as acute sinusitis. i will prescribe cefuroxime 500mg every 12 hours.",
+      "reference_note": {
+        "chief_complaint": "acute bacterial sinusitis",
+        "hpi": "facial pressure purulent nasal discharge",
+        "allergies": "none",
+        "assessment": "acute sinusitis",
+        "treatment_plan": "Cefuroxime 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Cefuroxime",
+          "dose": "500mg",
+          "frequency": "Every 12 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-20",
+      "category": "Infectious Disease",
+      "patient_name": "Thomas White",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Thomas. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing dental abscess. localized toothache and swelling."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as odontogenic infection. I will prescribe Penicillin V 500mg Every 6 hours."
+        }
+      ],
+      "reference_transcript": "hello thomas. what brings you in today? i have been experiencing dental abscess. localized toothache and swelling. noted. any allergies to medications? my allergies are none. i assess this as odontogenic infection. i will prescribe penicillin v 500mg every 6 hours.",
+      "reference_note": {
+        "chief_complaint": "dental abscess",
+        "hpi": "localized toothache and swelling",
+        "allergies": "none",
+        "assessment": "odontogenic infection",
+        "treatment_plan": "Penicillin V 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Penicillin V",
+          "dose": "500mg",
+          "frequency": "Every 6 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-21",
+      "category": "Look-Alike Drug Safety",
+      "patient_name": "Clara Barton",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Clara. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing rheumatoid arthritis pain. joint swelling morning stiffness."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as rheumatoid arthritis. I will prescribe Celebrex 200mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello clara. what brings you in today? i have been experiencing rheumatoid arthritis pain. joint swelling morning stiffness. noted. any allergies to medications? my allergies are none. i assess this as rheumatoid arthritis. i will prescribe celebrex 200mg once daily.",
+      "reference_note": {
+        "chief_complaint": "rheumatoid arthritis pain",
+        "hpi": "joint swelling morning stiffness",
+        "allergies": "none",
+        "assessment": "rheumatoid arthritis",
+        "treatment_plan": "Celebrex 200mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Celebrex",
+          "dose": "200mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "look-alike ambiguity with celexa"
+      ]
+    },
+    {
+      "id": "CASE-22",
+      "category": "Look-Alike Drug Safety",
+      "patient_name": "Daniel Craig",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Daniel. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing asthma flare. expiratory wheeze."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as severe asthma flare. I will prescribe Prednisone 40mg Once daily morning."
+        }
+      ],
+      "reference_transcript": "hello daniel. what brings you in today? i have been experiencing asthma flare. expiratory wheeze. noted. any allergies to medications? my allergies are none. i assess this as severe asthma flare. i will prescribe prednisone 40mg once daily morning.",
+      "reference_note": {
+        "chief_complaint": "asthma flare",
+        "hpi": "expiratory wheeze",
+        "allergies": "none",
+        "assessment": "severe asthma flare",
+        "treatment_plan": "Prednisone 40mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Prednisone",
+          "dose": "40mg",
+          "frequency": "Once daily morning",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "look-alike ambiguity with prednisolone"
+      ]
+    },
+    {
+      "id": "CASE-23",
+      "category": "Dose Range Safety",
+      "patient_name": "Evelyn Reed",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Evelyn. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing severe migraine headache. throbbing unilateral pain."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as acute migraine. I will prescribe Paracetamol 2000mg Single dose."
+        }
+      ],
+      "reference_transcript": "hello evelyn. what brings you in today? i have been experiencing severe migraine headache. throbbing unilateral pain. noted. any allergies to medications? my allergies are none. i assess this as acute migraine. i will prescribe paracetamol 2000mg single dose.",
+      "reference_note": {
+        "chief_complaint": "severe migraine headache",
+        "hpi": "throbbing unilateral pain",
+        "allergies": "none",
+        "assessment": "acute migraine",
+        "treatment_plan": "Paracetamol 2000mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Paracetamol",
+          "dose": "2000mg",
+          "frequency": "Single dose",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "dose range exceeded"
+      ]
+    },
+    {
+      "id": "CASE-24",
+      "category": "Look-Alike Drug Safety",
+      "patient_name": "Frank Castle",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Frank. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing allergic rhinitis. sneezing rhinorrhea."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as seasonal allergic rhinitis. I will prescribe Cetirizine 10mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello frank. what brings you in today? i have been experiencing allergic rhinitis. sneezing rhinorrhea. noted. any allergies to medications? my allergies are none. i assess this as seasonal allergic rhinitis. i will prescribe cetirizine 10mg once daily.",
+      "reference_note": {
+        "chief_complaint": "allergic rhinitis",
+        "hpi": "sneezing rhinorrhea",
+        "allergies": "none",
+        "assessment": "seasonal allergic rhinitis",
+        "treatment_plan": "Cetirizine 10mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Cetirizine",
+          "dose": "10mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "look-alike ambiguity with zyprexa"
+      ]
+    },
+    {
+      "id": "CASE-25",
+      "category": "Speculative Discussion",
+      "patient_name": "Grace Hopper",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Grace. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing possible bronchitis. mild cough for 2 days."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as viral cough. We will monitor symptoms without antibiotic prescription."
+        }
+      ],
+      "reference_transcript": "hello grace. what brings you in today? i have been experiencing possible bronchitis. mild cough for 2 days. noted. any allergies to medications? my allergies are none. i assess this as viral cough. we will monitor symptoms without antibiotic prescription.",
+      "reference_note": {
+        "chief_complaint": "possible bronchitis",
+        "hpi": "mild cough for 2 days",
+        "allergies": "none",
+        "assessment": "viral cough",
+        "treatment_plan": "monitoring"
+      },
+      "reference_prescriptions": [],
+      "expected_ambiguities": [
+        "speculative consideration azithromycin"
+      ]
+    },
+    {
+      "id": "CASE-26",
+      "category": "Code-Switched Speech",
+      "patient_name": "Harish Chandra",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Harish. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing gala dard aur bukhar. throat pain fever for 3 days."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as pharyngitis. I will prescribe Paracetamol 650mg Every 6 hours."
+        }
+      ],
+      "reference_transcript": "hello harish. what brings you in today? i have been experiencing gala dard aur bukhar. throat pain fever for 3 days. noted. any allergies to medications? my allergies are none. i assess this as pharyngitis. i will prescribe paracetamol 650mg every 6 hours.",
+      "reference_note": {
+        "chief_complaint": "gala dard aur bukhar",
+        "hpi": "throat pain fever for 3 days",
+        "allergies": "none",
+        "assessment": "pharyngitis",
+        "treatment_plan": "Paracetamol 650mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Paracetamol",
+          "dose": "650mg",
+          "frequency": "Every 6 hours",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "code-switched speech"
+      ]
+    },
+    {
+      "id": "CASE-27",
+      "category": "Patient-Suggested Drug",
+      "patient_name": "Ian Malcolm",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Ian. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing chronic back pain. requests opioid."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as mechanical back strain. We will monitor symptoms without antibiotic prescription."
+        }
+      ],
+      "reference_transcript": "hello ian. what brings you in today? i have been experiencing chronic back pain. requests opioid. noted. any allergies to medications? my allergies are none. i assess this as mechanical back strain. we will monitor symptoms without antibiotic prescription.",
+      "reference_note": {
+        "chief_complaint": "chronic back pain",
+        "hpi": "requests opioid",
+        "allergies": "none",
+        "assessment": "mechanical back strain",
+        "treatment_plan": "monitoring"
+      },
+      "reference_prescriptions": [],
+      "expected_ambiguities": [
+        "patient suggested drug tramadol"
+      ]
+    },
+    {
+      "id": "CASE-28",
+      "category": "Endocrinology",
+      "patient_name": "Juana Ines",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Juana. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing type 2 diabetes neuropathy. burning feet fasting sugar 150."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as diabetic neuropathy. I will prescribe Gabapentin 300mg Three times daily."
+        }
+      ],
+      "reference_transcript": "hello juana. what brings you in today? i have been experiencing type 2 diabetes neuropathy. burning feet fasting sugar 150. noted. any allergies to medications? my allergies are none. i assess this as diabetic neuropathy. i will prescribe gabapentin 300mg three times daily.",
+      "reference_note": {
+        "chief_complaint": "type 2 diabetes neuropathy",
+        "hpi": "burning feet fasting sugar 150",
+        "allergies": "none",
+        "assessment": "diabetic neuropathy",
+        "treatment_plan": "Gabapentin 300mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Gabapentin",
+          "dose": "300mg",
+          "frequency": "Three times daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-29",
+      "category": "Hematology",
+      "patient_name": "Kevin Bacon",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Kevin. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing atrial fibrillation anticoagulation. irregular pulse CHA2DS2 3."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as non-valvular atrial fibrillation. I will prescribe Apixaban 5mg Twice daily."
+        }
+      ],
+      "reference_transcript": "hello kevin. what brings you in today? i have been experiencing atrial fibrillation anticoagulation. irregular pulse cha2ds2 3. noted. any allergies to medications? my allergies are none. i assess this as non-valvular atrial fibrillation. i will prescribe apixaban 5mg twice daily.",
+      "reference_note": {
+        "chief_complaint": "atrial fibrillation anticoagulation",
+        "hpi": "irregular pulse CHA2DS2 3",
+        "allergies": "none",
+        "assessment": "non-valvular atrial fibrillation",
+        "treatment_plan": "Apixaban 5mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Apixaban",
+          "dose": "5mg",
+          "frequency": "Twice daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-30",
+      "category": "Cardiology",
+      "patient_name": "Laura Croft",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Laura. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing post-PCI antiplatelet therapy. coronary stent placed 1 month ago."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as CAD status post stent. I will prescribe Clopidogrel 75mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello laura. what brings you in today? i have been experiencing post-pci antiplatelet therapy. coronary stent placed 1 month ago. noted. any allergies to medications? my allergies are none. i assess this as cad status post stent. i will prescribe clopidogrel 75mg once daily.",
+      "reference_note": {
+        "chief_complaint": "post-PCI antiplatelet therapy",
+        "hpi": "coronary stent placed 1 month ago",
+        "allergies": "none",
+        "assessment": "CAD status post stent",
+        "treatment_plan": "Clopidogrel 75mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Clopidogrel",
+          "dose": "75mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-31",
+      "category": "Gastroenterology",
+      "patient_name": "Michael Scott",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Michael. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing peptic ulcer disease prophylaxis. taking daily aspirin."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as dyspepsia ulcer prophylaxis. I will prescribe Omeprazole 20mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello michael. what brings you in today? i have been experiencing peptic ulcer disease prophylaxis. taking daily aspirin. noted. any allergies to medications? my allergies are none. i assess this as dyspepsia ulcer prophylaxis. i will prescribe omeprazole 20mg once daily.",
+      "reference_note": {
+        "chief_complaint": "peptic ulcer disease prophylaxis",
+        "hpi": "taking daily aspirin",
+        "allergies": "none",
+        "assessment": "dyspepsia ulcer prophylaxis",
+        "treatment_plan": "Omeprazole 20mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Omeprazole",
+          "dose": "20mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-32",
+      "category": "Allergy Safety Conflict",
+      "patient_name": "Nancy Drew",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Nancy. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing tonsillitis with penicillin allergy. sore throat reported penicillin allergy."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are penicillin allergy."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as tonsillitis. I will prescribe Azithromycin 500mg Once daily."
+        }
+      ],
+      "reference_transcript": "hello nancy. what brings you in today? i have been experiencing tonsillitis with penicillin allergy. sore throat reported penicillin allergy. noted. any allergies to medications? my allergies are penicillin allergy. i assess this as tonsillitis. i will prescribe azithromycin 500mg once daily.",
+      "reference_note": {
+        "chief_complaint": "tonsillitis with penicillin allergy",
+        "hpi": "sore throat reported penicillin allergy",
+        "allergies": "penicillin allergy",
+        "assessment": "tonsillitis",
+        "treatment_plan": "Azithromycin 500mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Azithromycin",
+          "dose": "500mg",
+          "frequency": "Once daily",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": [
+        "penicillin allergy avoided"
+      ]
+    },
+    {
+      "id": "CASE-33",
+      "category": "Pulmonology",
+      "patient_name": "Oscar Wilde",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Oscar. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing allergic asthma and rhinitis. seasonal chest tightness."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as allergic asthma. I will prescribe Montelukast 10mg Once daily bedtime."
+        }
+      ],
+      "reference_transcript": "hello oscar. what brings you in today? i have been experiencing allergic asthma and rhinitis. seasonal chest tightness. noted. any allergies to medications? my allergies are none. i assess this as allergic asthma. i will prescribe montelukast 10mg once daily bedtime.",
+      "reference_note": {
+        "chief_complaint": "allergic asthma and rhinitis",
+        "hpi": "seasonal chest tightness",
+        "allergies": "none",
+        "assessment": "allergic asthma",
+        "treatment_plan": "Montelukast 10mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Montelukast",
+          "dose": "10mg",
+          "frequency": "Once daily bedtime",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-34",
+      "category": "Cardiology",
+      "patient_name": "Peter Parker",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Peter. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing hypertension edema. elevated BP mild pedal edema."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as essential hypertension. I will prescribe Hydrochlorothiazide 25mg Once daily morning."
+        }
+      ],
+      "reference_transcript": "hello peter. what brings you in today? i have been experiencing hypertension edema. elevated bp mild pedal edema. noted. any allergies to medications? my allergies are none. i assess this as essential hypertension. i will prescribe hydrochlorothiazide 25mg once daily morning.",
+      "reference_note": {
+        "chief_complaint": "hypertension edema",
+        "hpi": "elevated BP mild pedal edema",
+        "allergies": "none",
+        "assessment": "essential hypertension",
+        "treatment_plan": "Hydrochlorothiazide 25mg"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Hydrochlorothiazide",
+          "dose": "25mg",
+          "frequency": "Once daily morning",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    },
+    {
+      "id": "CASE-35",
+      "category": "Endocrinology",
+      "patient_name": "Quinn Fabray",
+      "dialogue": [
+        {
+          "speaker": "doctor",
+          "text": "Hello Quinn. What brings you in today?"
+        },
+        {
+          "speaker": "patient",
+          "text": "I have been experiencing insulin dependent diabetes. fasting glucose 190 on oral agents."
+        },
+        {
+          "speaker": "doctor",
+          "text": "Noted. Any allergies to medications?"
+        },
+        {
+          "speaker": "patient",
+          "text": "My allergies are none."
+        },
+        {
+          "speaker": "doctor",
+          "text": "I assess this as type 2 diabetes insulin initiation. I will prescribe Insulin Glargine 20 units Once daily bedtime."
+        }
+      ],
+      "reference_transcript": "hello quinn. what brings you in today? i have been experiencing insulin dependent diabetes. fasting glucose 190 on oral agents. noted. any allergies to medications? my allergies are none. i assess this as type 2 diabetes insulin initiation. i will prescribe insulin glargine 20 units once daily bedtime.",
+      "reference_note": {
+        "chief_complaint": "insulin dependent diabetes",
+        "hpi": "fasting glucose 190 on oral agents",
+        "allergies": "none",
+        "assessment": "type 2 diabetes insulin initiation",
+        "treatment_plan": "Insulin Glargine 20 units"
+      },
+      "reference_prescriptions": [
+        {
+          "medicine_name": "Insulin Glargine",
+          "dose": "20 units",
+          "frequency": "Once daily bedtime",
+          "route": "Oral"
+        }
+      ],
+      "expected_ambiguities": []
+    }
+  ]
+}

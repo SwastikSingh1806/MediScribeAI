@@ -14,6 +14,7 @@ from app.api.prescriptions import router as prescriptions_router
 from app.api.documents import router as documents_router
 from app.api.audit import router as audit_router
 from app.api.ml_classifier import router as ml_router
+from app.api.analytics import router as analytics_router
 
 # Ensure tables are mapped
 Base.metadata.create_all(bind=engine)
@@ -65,6 +66,7 @@ app.include_router(prescriptions_router, prefix=api_v1_prefix)
 app.include_router(documents_router, prefix=api_v1_prefix)
 app.include_router(audit_router, prefix=api_v1_prefix)
 app.include_router(ml_router, prefix=api_v1_prefix)
+app.include_router(analytics_router, prefix=api_v1_prefix)
 
 
 if __name__ == "__main__":

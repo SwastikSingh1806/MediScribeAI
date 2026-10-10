@@ -1,0 +1,20 @@
+{
+  "dataset_name": "MediScribe AI Synthetic Evaluation Benchmark",
+  "total_cases_evaluated": 35,
+  "word_error_rate_wer_pct": 0.0,
+  "fact_coverage_pct": 79.43,
+  "omission_rate_pct": 20.57,
+  "unsupported_claim_rate_pct": 0.0,
+  "prescription_field_accuracy_pct": 84.38,
+  "ambiguous_item_flag_rate_pct": 100.0,
+  "environment": {
+    "python_version": "3.14.0",
+    "jiwer_version": "4.0.0",
+    "fastapi_version": "0.139.2",
+    "pydantic_version": "2.13.4",
+    "whisper_model": "base (configurable: tiny/base/small)",
+    "classifier_model": "TF-IDF + LogisticRegression (scikit-learn)",
+    "timestamp": "2026-10-10T16:20:48.115113+00:00",
+    "random_seed": 42
+  }
+}
