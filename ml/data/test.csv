@@ -1,0 +1,50 @@
+sentence,label
+History of non-alcoholic fatty liver disease noted on abdominal ultrasound.,medical_history
+Initiate Omeprazole 20mg orally once daily thirty minutes before morning breakfast.,treatment_plan
+Schedule follow-up appointment in eight weeks to reassess mood symptoms and medication tolerance.,follow_up
+Heart sounds demonstrate crisp S1 and S2 without gallop or third heart sound.,examination
+No costovertebral angle tenderness elicited on gentle percussion bilaterally.,examination
+Schedule repeat DXA bone density scan in two years to monitor osteopenia progression.,follow_up
+Constant dull aching pain in the right lower quadrant of abdomen.,symptom
+Patient feels unsteady on feet with a sensation of room spinning.,symptom
+Return to clinic in two months for repeat serum TSH to assess levothyroxine dosage adequacy.,follow_up
+Oral cavity inspection reveals healthy gingiva without mucosal ulcerations.,examination
+Prescribe Amoxicillin 500mg orally three times daily for seven days.,treatment_plan
+Initiate vitamin D3 supplementation at 2000 international units daily with meals.,treatment_plan
+Patient complains of aching stiffness in the neck and upper shoulders.,symptom
+Patient complains of painful red bump on the upper right eyelid.,symptom
+"Deep tendon reflexes are 2 plus and symmetrical at the biceps, patella, and Achilles.",examination
+Schedule routine dental checkup and periodontal evaluation within three months.,follow_up
+Oxygen saturation is 98 percent on ambient room air at rest.,examination
+Difficulty falling asleep and waking up frequently throughout the night.,symptom
+Schedule follow-up in six months for chronic disease surveillance and prescription renewals.,follow_up
+Follow up with gastroenterology clinic if reflux symptoms persist despite double-dose PPI.,follow_up
+Advised elevating bilateral lower extremities above heart level when resting in armchair.,treatment_plan
+Call our department if pain is not adequately controlled with the prescribed analgesics.,follow_up
+"Heart regular rate and rhythm with normal S1 and S2, no murmurs or rubs.",examination
+Known history of paroxysmal atrial fibrillation on oral anticoagulation.,medical_history
+History of essential hypertension diagnosed eight years ago.,medical_history
+Throat feels scratchy and painful when swallowing warm liquids.,symptom
+Neck is supple with negative Kernig and Brudzinski signs.,examination
+"Abdominal palpation reveals no hepatomegaly, splenomegaly, or palpable masses.",examination
+Patient has a history of hemorrhoids with intermittent painless rectal bleeding.,medical_history
+Patient has a history of cervical spondylosis with occasional radiculopathy.,medical_history
+Follow up in four weeks for formal reassessment of sleep quality and insomnia symptoms.,follow_up
+Family history of breast cancer in maternal grandmother and aunt.,medical_history
+Straight leg raise test is negative bilaterally to 80 degrees.,examination
+Start Cetirizine 10mg orally once daily at bedtime for seasonal allergy relief.,treatment_plan
+Initiate Dextromethorphan cough syrup 10mL every eight hours as needed for dry cough.,treatment_plan
+Patient complains of sharp chest tightness on exertion.,symptom
+Known chronic gastroesophageal reflux disease for over four years.,medical_history
+Return to clinic in one week for ear re-examination to verify tympanic membrane healing.,follow_up
+Recommend maintaining a daily headache food diary to identify potential dietary triggers.,treatment_plan
+Known history of fibromyalgia managed with duloxetine and aquatic exercise.,medical_history
+Sudden onset of painful swelling in the first metatarsophalangeal joint.,symptom
+Known history of irritable bowel syndrome with alternating bowel habits.,medical_history
+Anterior rhinoscopy shows mild boggy pale turbinates with clear secretions.,examination
+Apply topical Hydrocortisone 1 percent cream to affected rash twice daily for five days.,treatment_plan
+Reports feeling anxious with racing heart during work presentations.,symptom
+Frequent urge to urinate accompanied by sharp dysuria.,symptom
+Follow up with podiatry within two weeks for diabetic foot assessment and nail care.,follow_up
+Initiate referral to sleep medicine clinic for formal diagnostic polysomnography study.,treatment_plan
+Family history of early onset osteoporosis in mother and maternal aunts.,medical_history

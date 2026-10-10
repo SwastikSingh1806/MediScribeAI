@@ -1,0 +1,25 @@
+{
+  "model_architecture": "TF-IDF (1-2 ngrams) + Logistic Regression (C=1.0, L2)",
+  "framework": "scikit-learn v1.9.1",
+  "python_version": "3.14.0",
+  "random_seed": 42,
+  "training_data_sha256": "aa88738de625acda4a09ce94a0b4d5a21fb878a417fdbbceee6e1b42ab7a8ebb",
+  "training_samples": 227,
+  "validation_samples": 49,
+  "test_samples": 49,
+  "classes": [
+    "examination",
+    "follow_up",
+    "medical_history",
+    "symptom",
+    "treatment_plan"
+  ],
+  "test_accuracy_pct": 89.8,
+  "test_macro_f1_pct": 89.97,
+  "cv_5fold_macro_f1_mean_pct": 87.11,
+  "cv_5fold_macro_f1_std_pct": 4.15,
+  "inference_latency_ms": 0.078,
+  "training_duration_ms": 53.89,
+  "timestamp": "2026-10-10T16:36:48.393357+00:00",
+  "disclaimer": "Trained on synthetic clinical consultation sentences. Real-world clinical dialogues may have lower accuracy."
+}

@@ -1,0 +1,50 @@
+sentence,label
+Initiate daily blood pressure log recording morning and evening seated measurements.,treatment_plan
+Bilateral femoral and popliteal pulses are easily palpable and symmetric.,examination
+Underwent elective laparoscopic cholecystectomy in October 2018.,medical_history
+History of chronic venous insufficiency in bilateral lower extremities.,medical_history
+Apply warm compress to the right eyelid for ten minutes three times daily.,treatment_plan
+History of benign prostatic hyperplasia on Tamsulosin 0.4mg at night.,medical_history
+Mild swelling and tenderness in the right wrist after lifting heavy box.,symptom
+Intermittent pain and clicking in the right temporomandibular joint.,symptom
+Return to urgent care or nearest emergency room if you develop severe retrosternal chest pain.,follow_up
+Return for blood pressure monitoring in four weeks; bring your written home blood pressure log.,follow_up
+Return to clinic in six weeks for repeat fasting lipid panel and liver enzyme evaluation.,follow_up
+"Diagnosed with major depressive disorder five years ago, currently stable.",medical_history
+Schedule repeat complete blood count in two weeks to confirm normalization of indices.,follow_up
+Persistent nasal congestion with clear rhinorrhea for five days.,symptom
+Capillary refill time is less than two seconds in bilateral nail beds.,examination
+Reports feeling hot and flushed with excessive facial perspiration.,symptom
+Past history of acute pancreatitis secondary to gallstones in 2020.,medical_history
+Fundoscopic examination reveals sharp optic disc margins and normal cup-to-disc ratio.,examination
+Sharp pleuritic chest pain that worsens on taking a deep inspiration.,symptom
+Schedule outpatient abdominal ultrasound and follow up with physician to review findings.,follow_up
+Dryness in mouth and persistent excessive thirst over the past week.,symptom
+Digital rectal examination reveals smooth non-tender prostate without hard nodules.,examination
+"Return immediately if you develop facial swelling, lip edema, or difficulty breathing.",follow_up
+Mild bilateral knee pain aggravated when walking down stairs.,symptom
+Intermittent sharp pelvic pain localized to the right adnexa.,symptom
+Recommend wearing supportive arch footwear and avoiding walking barefoot on hard floors.,treatment_plan
+Initiate Fluticasone propionate nasal spray two sprays in each nostril once daily.,treatment_plan
+Past medical history of pulmonary tuberculosis treated with full DOTS course.,medical_history
+"Order complete blood count, comprehensive metabolic panel, and fasting lipid profile.",treatment_plan
+Cardiovascular exam reveals intact peripheral pulses in radial and dorsalis pedis arteries.,examination
+"Abdomen is soft, non-tender, and non-distended with active bowel sounds.",examination
+Past surgical history of inguinal hernia repair with mesh ten years ago.,medical_history
+Complains of blurred vision when reading small print or computer screen.,symptom
+Reports persistent dry hacking cough and fatigue for four days.,symptom
+Follow up in clinic in six months for routine maintenance checkup and influenza vaccination.,follow_up
+"Call the office immediately if you develop sudden calf swelling, redness, or calf pain.",follow_up
+Start Rosuvastatin 10mg orally once daily for intensive atherogenic lipid lowering.,treatment_plan
+Uvula is midline with symmetric elevation of the soft palate on phonation.,examination
+Advised using bedside cool mist humidifier during night hours to alleviate airway dryness.,treatment_plan
+Underwent total knee arthroplasty of the right knee three years ago.,medical_history
+Skin turgor is elastic and normal without signs of dehydration.,examination
+Auscultation of lung bases reveals minimal end-expiratory crackles that clear with cough.,examination
+Childhood bronchial asthma with last severe exacerbation ten years ago.,medical_history
+Oropharynx is clear with moist mucous membranes and normal uvular excursion.,examination
+Prescribe topical Mupirocin 2 percent ointment applied to superficial abrasion twice daily.,treatment_plan
+Schedule follow-up in six weeks for repeat serum creatinine and potassium monitoring.,follow_up
+Family history positive for premature coronary artery disease in father.,medical_history
+Start Famotidine 20mg orally twice daily for acid reduction.,treatment_plan
+Recommend regular moderate-intensity aerobic exercise for thirty minutes five days a week.,treatment_plan

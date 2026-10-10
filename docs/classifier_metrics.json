@@ -1,0 +1,152 @@
+{
+  "metadata": {
+    "model_architecture": "TF-IDF (1-2 ngrams) + Logistic Regression (C=1.0, L2)",
+    "framework": "scikit-learn v1.9.1",
+    "python_version": "3.14.0",
+    "random_seed": 42,
+    "training_data_sha256": "aa88738de625acda4a09ce94a0b4d5a21fb878a417fdbbceee6e1b42ab7a8ebb",
+    "training_samples": 227,
+    "validation_samples": 49,
+    "test_samples": 49,
+    "classes": [
+      "examination",
+      "follow_up",
+      "medical_history",
+      "symptom",
+      "treatment_plan"
+    ],
+    "test_accuracy_pct": 89.8,
+    "test_macro_f1_pct": 89.97,
+    "cv_5fold_macro_f1_mean_pct": 87.11,
+    "cv_5fold_macro_f1_std_pct": 4.15,
+    "inference_latency_ms": 0.078,
+    "training_duration_ms": 53.89,
+    "timestamp": "2026-10-10T16:36:48.393357+00:00",
+    "disclaimer": "Trained on synthetic clinical consultation sentences. Real-world clinical dialogues may have lower accuracy."
+  },
+  "baseline_metrics": {
+    "test_accuracy": 89.79591836734694,
+    "test_macro_f1": 89.96638655462185,
+    "cv_5fold_mean": 87.10958070212345,
+    "cv_5fold_std": 4.150456198360404,
+    "per_class": {
+      "examination": {
+        "precision": 0.8181818181818182,
+        "recall": 0.9,
+        "f1-score": 0.8571428571428571,
+        "support": 10.0
+      },
+      "follow_up": {
+        "precision": 0.9,
+        "recall": 0.9,
+        "f1-score": 0.9,
+        "support": 10.0
+      },
+      "medical_history": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 10.0
+      },
+      "symptom": {
+        "precision": 0.8,
+        "recall": 0.8,
+        "f1-score": 0.8,
+        "support": 10.0
+      },
+      "treatment_plan": {
+        "precision": 1.0,
+        "recall": 0.8888888888888888,
+        "f1-score": 0.9411764705882353,
+        "support": 9.0
+      },
+      "accuracy": 0.8979591836734694,
+      "macro avg": {
+        "precision": 0.9036363636363637,
+        "recall": 0.8977777777777778,
+        "f1-score": 0.8996638655462185,
+        "support": 49.0
+      },
+      "weighted avg": {
+        "precision": 0.9016697588126159,
+        "recall": 0.8979591836734694,
+        "f1-score": 0.8988166695249528,
+        "support": 49.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        9,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        9,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0,
+        8,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        8
+      ]
+    ],
+    "classes": [
+      "examination",
+      "follow_up",
+      "medical_history",
+      "symptom",
+      "treatment_plan"
+    ]
+  },
+  "neural_network_comparison": {
+    "architecture": "TF-IDF + MLPClassifier (100-neuron hidden layer, ReLU, Adam)",
+    "test_accuracy": 73.46938775510205,
+    "test_macro_f1": 69.72234935163996,
+    "training_duration_ms": 1239.25,
+    "inference_latency_ms": 0.075
+  },
+  "misclassified_examples": [
+    {
+      "sentence": "Mild swelling and tenderness in the right wrist after lifting heavy box.",
+      "true_label": "symptom",
+      "predicted_label": "examination",
+      "confidence_pct": 29.3,
+      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'examination' due to overlapping clinical terminology."
+    },
+    {
+      "sentence": "Persistent nasal congestion with clear rhinorrhea for five days.",
+      "true_label": "symptom",
+      "predicted_label": "follow_up",
+      "confidence_pct": 22.7,
+      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'follow_up' due to overlapping clinical terminology."
+    },
+    {
+      "sentence": "Dryness in mouth and persistent excessive thirst over the past week.",
+      "true_label": "symptom",
+      "predicted_label": "medical_history",
+      "confidence_pct": 25.5,
+      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'medical_history' due to overlapping clinical terminology."
+    }
+  ]
+}
