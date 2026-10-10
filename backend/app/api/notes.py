@@ -214,6 +214,68 @@ def update_transcript(
     }
 
 
+class SegmentSpeakerUpdateRequest(BaseModel):
+    speaker: str  # "doctor" | "patient"
+
+
+@router.patch("/transcripts/{transcript_id}/segments/{segment_id}/speaker")
+def update_segment_speaker(
+    transcript_id: uuid.UUID,
+    segment_id: str,
+    update_data: SegmentSpeakerUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["doctor"])),
+    request: Request = None
+):
+    transcript = db.query(Transcript).filter(Transcript.id == transcript_id).first()
+    if not transcript:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transcript not found")
+
+    encounter = db.query(Encounter).filter(Encounter.id == transcript.encounter_id).first()
+    if encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    new_speaker = update_data.speaker.strip().lower()
+    if new_speaker not in ["doctor", "patient"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid speaker role. Allowed values: 'doctor', 'patient'"
+        )
+
+    segments = list(transcript.segments_json or [])
+    found = False
+    for s in segments:
+        if str(s.get("id")) == str(segment_id):
+            s["speaker"] = new_speaker
+            found = True
+            break
+
+    if not found:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Segment '{segment_id}' not found in transcript")
+
+    from sqlalchemy.orm.attributes import flag_modified
+    transcript.segments_json = segments
+    flag_modified(transcript, "segments_json")
+    db.commit()
+    db.refresh(transcript)
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="CORRECT_SEGMENT_SPEAKER",
+        resource_type="TRANSCRIPT_SEGMENT",
+        resource_id=f"{transcript_id}:{segment_id}",
+        request=request,
+        details={"segment_id": segment_id, "speaker": new_speaker}
+    )
+
+    return {
+        "id": str(transcript.id),
+        "version": transcript.version,
+        "segments": transcript.segments_json
+    }
+
+
 @router.post("/encounters/{encounter_id}/notes/generate")
 def generate_clinical_notes(
     encounter_id: uuid.UUID,

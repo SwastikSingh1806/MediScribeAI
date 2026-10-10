@@ -266,6 +266,21 @@ export const ConsultationRoomPage: React.FC = () => {
     }
   };
 
+  const handleToggleSegmentSpeaker = async (segmentId: string, currentSpeaker: string = "doctor") => {
+    if (!transcript || !transcript.id) return;
+    const nextSpeaker = (currentSpeaker || "doctor").toLowerCase() === "doctor" ? "patient" : "doctor";
+    try {
+      const res = await api.updateTranscriptSegmentSpeaker(transcript.id, segmentId, nextSpeaker);
+      setTranscript({
+        ...transcript,
+        segments: res.segments,
+        version: res.version,
+      });
+    } catch (err: any) {
+      alert(err.detail || "Failed to update segment speaker role.");
+    }
+  };
+
   const handleGenerateNotes = async () => {
     if (!currentEncounter) return;
     try {
@@ -664,14 +679,29 @@ export const ConsultationRoomPage: React.FC = () => {
                         : "bg-slate-950/60 border-slate-800 hover:border-slate-700"
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] mb-1">
-                      <span
-                        className={`font-semibold ${
-                          seg.speaker === "Doctor" ? "text-sky-400" : "text-teal-400"
-                        }`}
-                      >
-                        {seg.speaker}
-                      </span>
+                    <div className="flex items-center justify-between text-[11px] mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSegmentSpeaker(seg.id, seg.speaker)}
+                          title="Click to toggle speaker role (Doctor ⇄ Patient)"
+                          className={`font-semibold px-2 py-0.5 rounded text-[10px] uppercase tracking-wider flex items-center gap-1 border transition-all ${
+                            seg.speaker.toLowerCase() === "doctor"
+                              ? "bg-sky-950/80 text-sky-400 border-sky-800 hover:bg-sky-900"
+                              : "bg-teal-950/80 text-teal-400 border-teal-800 hover:bg-teal-900"
+                          }`}
+                        >
+                          <span>⇄</span>
+                          <span>{seg.speaker}</span>
+                        </button>
+
+                        {seg.warning && (
+                          <span className="text-[10px] text-amber-300 bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-900/60 flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 text-amber-400" />
+                            <span>{seg.warning}</span>
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 text-slate-500 font-mono">
                         <span>{seg.start}s - {seg.end}s</span>
                         <span className="text-[10px] text-slate-400">({Math.round(seg.confidence * 100)}% conf)</span>

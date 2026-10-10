@@ -236,3 +236,28 @@ class AuditLog(Base):
     timestamp = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
 
     user = relationship("User", back_populates="audit_logs")
+
+
+class TranscriptionJob(Base):
+    __tablename__ = "transcription_jobs"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    encounter_id = Column(UUID_TYPE, ForeignKey("encounters.id", ondelete="CASCADE"), nullable=False, index=True)
+    audio_asset_id = Column(UUID_TYPE, ForeignKey("audio_assets.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(32), nullable=False, default="pending")
+    progress = Column(Integer, nullable=False, default=0)
+    model_size = Column(String(32), default="base")
+    detected_language = Column(String(32), nullable=True)
+    duration_seconds = Column(Numeric(10, 2), nullable=True)
+    result_json = Column(JSON_TYPE, nullable=True, default=dict)
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        CheckConstraint("status IN ('pending', 'processing', 'completed', 'failed')", name="check_job_status"),
+    )
+
+    encounter = relationship("Encounter")
+    audio_asset = relationship("AudioAsset")
+

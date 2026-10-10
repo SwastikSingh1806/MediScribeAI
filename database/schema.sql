@@ -171,6 +171,22 @@ CREATE TRIGGER trg_audit_logs_immutable
 BEFORE UPDATE OR DELETE ON audit_logs
 FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
 
+-- Persisted Asynchronous Transcription Jobs
+CREATE TABLE IF NOT EXISTS transcription_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    encounter_id UUID NOT NULL REFERENCES encounters(id) ON DELETE CASCADE,
+    audio_asset_id UUID REFERENCES audio_assets(id) ON DELETE SET NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+    progress INT NOT NULL DEFAULT 0,
+    model_size VARCHAR(32) DEFAULT 'base',
+    detected_language VARCHAR(32),
+    duration_seconds NUMERIC(10, 2),
+    result_json JSONB DEFAULT '{}'::jsonb,
+    error_message TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Performance and Query Optimization Indexes
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_patients_assigned_doctor ON patients(assigned_doctor_id);
@@ -180,6 +196,7 @@ CREATE INDEX IF NOT EXISTS idx_encounters_doctor_id ON encounters(doctor_id);
 CREATE INDEX IF NOT EXISTS idx_transcripts_encounter_id ON transcripts(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_clinical_notes_encounter_id ON clinical_notes(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_prescriptions_encounter_id ON prescriptions(encounter_id);
+CREATE INDEX IF NOT EXISTS idx_transcription_jobs_encounter_id ON transcription_jobs(encounter_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON audit_logs(user_id);
 

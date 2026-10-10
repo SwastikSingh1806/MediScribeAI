@@ -61,6 +61,8 @@ export interface TranscriptSegment {
   speaker: string;
   text: string;
   confidence: number;
+  language?: string;
+  warning?: string;
 }
 
 export interface TranscriptData {
@@ -315,6 +317,15 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ raw_text }),
     }),
+
+  updateTranscriptSegmentSpeaker: (transcriptId: string, segmentId: string, speaker: "doctor" | "patient") =>
+    apiRequest<{ id: string; version: number; segments: TranscriptSegment[] }>(
+      `/transcripts/${transcriptId}/segments/${segmentId}/speaker`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ speaker }),
+      }
+    ),
 
   generateNotes: (encounterId: string) =>
     apiRequest<ClinicalNote>(`/encounters/${encounterId}/notes/generate`, {
