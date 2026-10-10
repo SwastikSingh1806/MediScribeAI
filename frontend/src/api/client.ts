@@ -1,0 +1,346 @@
+// MediScribe AI - Comprehensive Typed API Client
+
+const API_BASE = "http://localhost:8000/api/v1";
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: "doctor" | "admin";
+  license_number?: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface Patient {
+  id: string;
+  assigned_doctor_id?: string;
+  mrn: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  gender: string;
+  phone?: string;
+  emergency_contact?: string;
+  known_allergies?: string;
+  created_at: string;
+}
+
+export interface EncounterTeaser {
+  id: string;
+  encounter_date: string;
+  status: string;
+  consent_status: string;
+}
+
+export interface PatientDetail extends Patient {
+  encounters: EncounterTeaser[];
+}
+
+export interface Encounter {
+  id: string;
+  patient_id: string;
+  doctor_id: string;
+  encounter_date: string;
+  consent_status: string;
+  consent_timestamp?: string;
+  status: string;
+  created_at: string;
+}
+
+export interface TranscriptSegment {
+  id: string;
+  start: number;
+  end: number;
+  speaker: string;
+  text: string;
+  confidence: number;
+}
+
+export interface TranscriptData {
+  has_transcript: boolean;
+  id?: string;
+  version?: number;
+  raw_text: string;
+  segments: TranscriptSegment[];
+}
+
+export interface ClinicalItem {
+  value: string;
+  source_segment_ids: string[];
+  status: string;
+}
+
+export interface PrescriptionItem {
+  id: string;
+  medicine_name: string;
+  strength?: string;
+  dose?: string;
+  route?: string;
+  frequency?: string;
+  duration?: string;
+  quantity?: string;
+  instructions?: string;
+  has_missing_fields: boolean;
+  missing_fields_flag?: string;
+  source_segment_ids?: string[];
+}
+
+export interface Prescription {
+  id: string;
+  encounter_id: string;
+  version: number;
+  status: string;
+  notes?: string;
+  approved_at?: string;
+  items: PrescriptionItem[];
+}
+
+export interface ClinicalNote {
+  id: string;
+  encounter_id: string;
+  version: number;
+  status: string;
+  chief_complaint?: string;
+  history_of_present_illness?: string;
+  medical_history?: string;
+  allergies?: string;
+  current_medications?: string;
+  examination_findings?: string;
+  assessment?: string;
+  treatment_plan?: string;
+  follow_up?: string;
+  summary_json?: any;
+  approved_at?: string;
+  created_at: string;
+}
+
+export interface DashboardStats {
+  active_encounters_count: number;
+  draft_notes_count: number;
+  total_patients_count: number;
+  recent_encounters: Array<{
+    id: string;
+    patient_id: string;
+    patient_name: string;
+    mrn: string;
+    encounter_date: string;
+    consent_status: string;
+    status: string;
+  }>;
+}
+
+export interface DIPSteps {
+  original: string;
+  grayscale: string;
+  denoised: string;
+  clahe: string;
+  thresholded: string;
+}
+
+export interface DocumentOCRResult {
+  id: string;
+  status: string;
+  extracted_text: string;
+  confidence_score: number;
+  dip_steps: DIPSteps;
+  word_count: number;
+  engine: string;
+}
+
+class ApiError extends Error {
+  status: number;
+  detail: string;
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export let toastCallback: ((msg: string, type: "error" | "success" | "info") => void) | null = null;
+export const registerToast = (cb: (msg: string, type: "error" | "success" | "info") => void) => {
+  toastCallback = cb;
+};
+
+export async function apiRequest<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = localStorage.getItem("mediscribe_token");
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> || {}),
+  };
+
+  if (!(options.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const url = `${API_BASE}${endpoint}`;
+
+  try {
+    const response = await fetch(url, { ...options, headers });
+    
+    if (response.status === 401) {
+      localStorage.removeItem("mediscribe_token");
+      localStorage.removeItem("mediscribe_user");
+      if (!endpoint.includes("/auth/login")) {
+        if (toastCallback) toastCallback("Session expired. Please log in again.", "error");
+        window.location.reload();
+      }
+    }
+
+    if (!response.ok) {
+      let errorMsg = `Request failed: ${response.statusText}`;
+      try {
+        const errorJson = await response.json();
+        if (typeof errorJson.detail === "string") {
+          errorMsg = errorJson.detail;
+        } else if (errorJson.detail?.message) {
+          errorMsg = errorJson.detail.message;
+        }
+      } catch {
+        // fallback
+      }
+      if (toastCallback) toastCallback(errorMsg, "error");
+      throw new ApiError(response.status, errorMsg);
+    }
+
+    // Handle PDF binary downloads
+    if (response.headers.get("content-type")?.includes("application/pdf")) {
+      return (await response.blob()) as unknown as T;
+    }
+
+    return (await response.json()) as T;
+  } catch (err: any) {
+    if (err instanceof ApiError) throw err;
+    const fallbackMsg = err.message || "Network error. Backend might be unreachable.";
+    if (toastCallback) toastCallback(fallbackMsg, "error");
+    throw new ApiError(0, fallbackMsg);
+  }
+}
+
+export const api = {
+  login: (data: { email: string; password: string }) =>
+    apiRequest<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  getMe: () => apiRequest<User>("/auth/me"),
+
+  getDashboardStats: () => apiRequest<DashboardStats>("/encounters/dashboard/stats"),
+
+  getPatients: (search?: string) =>
+    apiRequest<Patient[]>(`/patients${search ? `?q=${encodeURIComponent(search)}` : ""}`),
+
+  getPatientDetail: (id: string) => apiRequest<PatientDetail>(`/patients/${id}`),
+
+  createPatient: (data: Partial<Patient>) =>
+    apiRequest<Patient>("/patients", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  getEncounters: () => apiRequest<Encounter[]>("/encounters"),
+
+  getEncounter: (id: string) => apiRequest<Encounter>(`/encounters/${id}`),
+
+  createEncounter: (patientId: string) =>
+    apiRequest<Encounter>("/encounters", {
+      method: "POST",
+      body: JSON.stringify({ patient_id: patientId }),
+    }),
+
+  updateConsent: (encounterId: string, consent_status: "granted" | "revoked") =>
+    apiRequest<Encounter>(`/encounters/${encounterId}/consent`, {
+      method: "POST",
+      body: JSON.stringify({ consent_status }),
+    }),
+
+  uploadAudio: (encounterId: string, formData: FormData) =>
+    apiRequest<any>(`/encounters/${encounterId}/recordings/upload`, {
+      method: "POST",
+      body: formData,
+    }),
+
+  transcribeEncounter: (encounterId: string) =>
+    apiRequest<{ job_id: string; status: string }>(`/encounters/${encounterId}/transcribe`, {
+      method: "POST",
+    }),
+
+  getJobStatus: (jobId: string) => apiRequest<any>(`/jobs/${jobId}`),
+
+  getTranscript: (encounterId: string) =>
+    apiRequest<TranscriptData>(`/encounters/${encounterId}/transcript`),
+
+  updateTranscript: (encounterId: string, raw_text: string) =>
+    apiRequest<any>(`/encounters/${encounterId}/transcript`, {
+      method: "PATCH",
+      body: JSON.stringify({ raw_text }),
+    }),
+
+  generateNotes: (encounterId: string) =>
+    apiRequest<ClinicalNote>(`/encounters/${encounterId}/notes/generate`, {
+      method: "POST",
+    }),
+
+  getEncounterNotes: (encounterId: string) =>
+    apiRequest<ClinicalNote[]>(`/encounters/${encounterId}/notes`),
+
+  updateClinicalNote: (noteId: string, data: Partial<ClinicalNote>) =>
+    apiRequest<ClinicalNote>(`/clinical-notes/${noteId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
+  approveClinicalNote: (noteId: string) =>
+    apiRequest<ClinicalNote>(`/clinical-notes/${noteId}/approve`, {
+      method: "POST",
+    }),
+
+  getPrescriptions: (encounterId: string) =>
+    apiRequest<Prescription[]>(`/encounters/${encounterId}/prescriptions`),
+
+  approvePrescription: (prescriptionId: string, acknowledge_warnings: boolean = true) =>
+    apiRequest<Prescription>(`/prescriptions/${prescriptionId}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ acknowledge_warnings }),
+    }),
+
+  exportNotePDF: (noteId: string) =>
+    apiRequest<Blob>(`/clinical-notes/${noteId}/pdf`),
+
+  uploadDocument: (formData: FormData) =>
+    apiRequest<{ id: string; filename: string }>(`/documents`, {
+      method: "POST",
+      body: formData,
+    }),
+
+  extractDocumentText: (docId: string) =>
+    apiRequest<DocumentOCRResult>(`/documents/${docId}/extract-text`, {
+      method: "POST",
+    }),
+
+  verifyDocumentText: (docId: string, verified_text: string) =>
+    apiRequest<any>(`/documents/${docId}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ verified_text }),
+    }),
+
+  classifySentences: (sentences: string[]) =>
+    apiRequest<Array<{ sentence: string; predicted_category: string; confidence: number }>>("/ml/classify-sentences", {
+      method: "POST",
+      body: JSON.stringify({ sentences }),
+    }),
+};

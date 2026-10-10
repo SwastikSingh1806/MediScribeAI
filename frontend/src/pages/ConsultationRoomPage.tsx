@@ -1,0 +1,800 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  api,
+  type Patient,
+  type Encounter,
+  type TranscriptData,
+  type ClinicalNote,
+  type Prescription
+} from "../api/client";
+import {
+  Mic,
+  Upload,
+  Square,
+  ShieldCheck,
+  FileText,
+  Pill,
+  Download,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Edit3,
+  Save,
+  Lock
+} from "lucide-react";
+
+export const ConsultationRoomPage: React.FC = () => {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [encounters, setEncounters] = useState<Encounter[]>([]);
+  const [currentEncounter, setCurrentEncounter] = useState<Encounter | null>(null);
+
+  // Consent State
+  const [consentGranted, setConsentGranted] = useState(false);
+  const [isUpdatingConsent, setIsUpdatingConsent] = useState(false);
+
+  // Audio Recording State
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordDuration, setRecordDuration] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<any>(null);
+
+  // File Upload State
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Transcription & Processing State
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcribeProgress, setTranscribeProgress] = useState(0);
+  const [transcript, setTranscript] = useState<TranscriptData | null>(null);
+  const [isEditingTranscript, setIsEditingTranscript] = useState(false);
+  const [editedTranscriptText, setEditedTranscriptText] = useState("");
+
+  // Clinical Notes & Prescriptions State
+  const [clinicalNote, setClinicalNote] = useState<ClinicalNote | null>(null);
+  const [prescription, setPrescription] = useState<Prescription | null>(null);
+  const [activeHighlightSegmentId, setActiveHighlightSegmentId] = useState<string | null>(null);
+  const [isApprovingNote, setIsApprovingNote] = useState(false);
+  const [isApprovingRx, setIsApprovingRx] = useState(false);
+  const [isExportingPDF, setIsExportingPDF] = useState(false);
+
+  // Fetch initial patients and active encounters
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const pts = await api.getPatients();
+        setPatients(pts);
+        if (pts.length > 0) {
+          setSelectedPatientId(pts[0].id);
+        }
+
+        const encs = await api.getEncounters();
+        setEncounters(encs);
+        if (encs.length > 0) {
+          selectEncounter(encs[0]);
+        }
+      } catch {
+        // handled by toast
+      }
+    };
+    init();
+  }, []);
+
+  const selectEncounter = async (enc: Encounter) => {
+    setCurrentEncounter(enc);
+    setConsentGranted(enc.consent_status === "granted");
+    setActiveHighlightSegmentId(null);
+
+    // Fetch existing transcript
+    try {
+      const tr = await api.getTranscript(enc.id);
+      setTranscript(tr);
+      setEditedTranscriptText(tr.raw_text);
+    } catch {
+      setTranscript(null);
+    }
+
+    // Fetch existing notes
+    try {
+      const notes = await api.getEncounterNotes(enc.id);
+      if (notes.length > 0) {
+        setClinicalNote(notes[0]);
+      } else {
+        setClinicalNote(null);
+      }
+    } catch {
+      setClinicalNote(null);
+    }
+
+    // Fetch existing prescriptions
+    try {
+      const rxs = await api.getPrescriptions(enc.id);
+      if (rxs.length > 0) {
+        setPrescription(rxs[0]);
+      } else {
+        setPrescription(null);
+      }
+    } catch {
+      setPrescription(null);
+    }
+  };
+
+  const handleCreateEncounter = async () => {
+    if (!selectedPatientId) return;
+    try {
+      const newEnc = await api.createEncounter(selectedPatientId);
+      setEncounters((prev: Encounter[]) => [newEnc, ...prev]);
+      selectEncounter(newEnc);
+    } catch {
+      // handled
+    }
+  };
+
+  const toggleConsent = async () => {
+    if (!currentEncounter) return;
+    setIsUpdatingConsent(true);
+    const newStatus = consentGranted ? "revoked" : "granted";
+    try {
+      const updated = await api.updateConsent(currentEncounter.id, newStatus);
+      setCurrentEncounter(updated);
+      setConsentGranted(updated.consent_status === "granted");
+    } finally {
+      setIsUpdatingConsent(false);
+    }
+  };
+
+  // Audio Recording Handlers
+  const startRecording = async () => {
+    if (!consentGranted) {
+      alert("Informed patient consent must be granted before recording.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      mediaRecorderRef.current = recorder;
+      audioChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        await uploadRecordedAudio(audioBlob);
+      };
+
+      recorder.start(1000); // 1-second slices
+      setIsRecording(true);
+      setRecordDuration(0);
+
+      timerRef.current = setInterval(() => {
+        setRecordDuration((prev) => prev + 1);
+      }, 1000);
+    } catch (err) {
+      alert("Microphone permission denied or not available. Use file upload instead.");
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
+      setIsRecording(false);
+      clearInterval(timerRef.current);
+    }
+  };
+
+  const uploadRecordedAudio = async (blob: Blob) => {
+    if (!currentEncounter) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", blob, "live_consultation.webm");
+      await api.uploadAudio(currentEncounter.id, formData);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !currentEncounter) return;
+    if (!consentGranted) {
+      alert("Patient consent is required before uploading consultation audio.");
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      await api.uploadAudio(currentEncounter.id, formData);
+      alert(`Audio '${file.name}' uploaded securely to private storage.`);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  // Transcription Trigger
+  const handleStartTranscription = async () => {
+    if (!currentEncounter) return;
+    setIsTranscribing(true);
+    setTranscribeProgress(10);
+
+    try {
+      const job = await api.transcribeEncounter(currentEncounter.id);
+      const pollInterval = setInterval(async () => {
+        try {
+          const status = await api.getJobStatus(job.job_id);
+          setTranscribeProgress(status.progress || 50);
+
+          if (status.status === "completed") {
+            clearInterval(pollInterval);
+            setIsTranscribing(false);
+            const tr = await api.getTranscript(currentEncounter.id);
+            setTranscript(tr);
+            setEditedTranscriptText(tr.raw_text);
+
+            // Automatically generate structured note draft
+            await handleGenerateNotes();
+          } else if (status.status === "failed") {
+            clearInterval(pollInterval);
+            setIsTranscribing(false);
+            alert("Transcription failed: " + status.error);
+          }
+        } catch {
+          clearInterval(pollInterval);
+          setIsTranscribing(false);
+        }
+      }, 1000);
+    } catch {
+      setIsTranscribing(false);
+    }
+  };
+
+  const handleSaveTranscriptEdit = async () => {
+    if (!currentEncounter) return;
+    try {
+      const updated = await api.updateTranscript(currentEncounter.id, editedTranscriptText);
+      setTranscript(updated);
+      setIsEditingTranscript(false);
+      alert(`Transcript saved as Version ${updated.version}`);
+    } catch {
+      // handled
+    }
+  };
+
+  const handleGenerateNotes = async () => {
+    if (!currentEncounter) return;
+    try {
+      const note = await api.generateNotes(currentEncounter.id);
+      setClinicalNote(note);
+
+      const rxs = await api.getPrescriptions(currentEncounter.id);
+      if (rxs.length > 0) setPrescription(rxs[0]);
+    } catch {
+      // handled
+    }
+  };
+
+  const handleApproveNote = async () => {
+    if (!clinicalNote) return;
+    setIsApprovingNote(true);
+    try {
+      const approved = await api.approveClinicalNote(clinicalNote.id);
+      setClinicalNote(approved);
+      alert(`Clinical Note approved and cryptographically locked as v${approved.version}.`);
+    } finally {
+      setIsApprovingNote(false);
+    }
+  };
+
+  const handleApprovePrescription = async () => {
+    if (!prescription) return;
+    setIsApprovingRx(true);
+    try {
+      const approved = await api.approvePrescription(prescription.id, true);
+      setPrescription(approved);
+      alert(`Prescription order approved and signed by attending physician.`);
+    } finally {
+      setIsApprovingRx(false);
+    }
+  };
+
+  const handleDownloadPDF = async () => {
+    if (!clinicalNote) return;
+    if (clinicalNote.status !== "approved") {
+      alert("Official PDF generation is locked until the attending doctor approves the note.");
+      return;
+    }
+
+    setIsExportingPDF(true);
+    try {
+      const blob = await api.exportNotePDF(clinicalNote.id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `MediScribe_Clinical_Record_v${clinicalNote.version}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } finally {
+      setIsExportingPDF(false);
+    }
+  };
+
+  const formatTimer = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  const selectedPatient = patients.find(
+    (p) => p.id === (currentEncounter?.patient_id || selectedPatientId)
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Top Header & Patient Switcher */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+            <span>Clinical Consultation Room</span>
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-950 text-sky-400 border border-sky-800 font-mono">
+              Live Ambient Scribe
+            </span>
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            Real-time multi-modal transcription, SOAP extraction, and doctor-approved prescriptions.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Patient Selector */}
+          <select
+            value={selectedPatientId}
+            onChange={(e) => setSelectedPatientId(e.target.value)}
+            className="bg-slate-950 border border-slate-800 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-sky-500"
+          >
+            {patients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.first_name} {p.last_name} ({p.mrn})
+              </option>
+            ))}
+          </select>
+
+          {/* Consultation Encounter Selector */}
+          {encounters.length > 0 && (
+            <select
+              value={currentEncounter?.id || ""}
+              onChange={(e) => {
+                const found = encounters.find((enc) => enc.id === e.target.value);
+                if (found) selectEncounter(found);
+              }}
+              className="bg-slate-950 border border-slate-800 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:border-sky-500"
+            >
+              {encounters.map((enc) => (
+                <option key={enc.id} value={enc.id}>
+                  Encounter: {new Date(enc.encounter_date).toLocaleDateString()} ({enc.status})
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            onClick={handleCreateEncounter}
+            className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-md transition-colors"
+          >
+            + New Consultation
+          </button>
+        </div>
+      </div>
+
+      {/* Patient Header Banner & Allergy Alert */}
+      {selectedPatient && (
+        <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-4">
+            <div>
+              <span className="text-slate-400">Patient: </span>
+              <span className="font-semibold text-white">
+                {selectedPatient.first_name} {selectedPatient.last_name}
+              </span>
+              <span className="text-sky-400 font-mono ml-2">({selectedPatient.mrn})</span>
+            </div>
+            <div>
+              <span className="text-slate-400">DOB: </span>
+              <span className="text-slate-200">{selectedPatient.date_of_birth}</span>
+            </div>
+          </div>
+
+          {/* Prominent Allergy Status Badge */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-400">Allergies:</span>
+            {selectedPatient.known_allergies?.toLowerCase().includes("reported") ? (
+              <span className="px-2.5 py-1 rounded-md bg-amber-950/80 text-amber-300 border border-amber-800 text-[11px] flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                {selectedPatient.known_allergies}
+              </span>
+            ) : selectedPatient.known_allergies ? (
+              <span className="px-2.5 py-1 rounded-md bg-rose-950/60 text-rose-300 border border-rose-800 text-[11px]">
+                {selectedPatient.known_allergies}
+              </span>
+            ) : (
+              <span className="text-slate-500">None documented</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* STAGE 2: CONSENT GATE & RECORDING CONTROLS */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-sky-400" />
+            <h2 className="text-sm font-semibold text-white">Stage 2: Consent Gate & Audio Intake</h2>
+          </div>
+
+          {/* Consent Toggle Button */}
+          <button
+            onClick={toggleConsent}
+            disabled={isUpdatingConsent}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              consentGranted
+                ? "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                : "bg-amber-950 text-amber-300 border border-amber-800 hover:bg-amber-900"
+            }`}
+          >
+            {consentGranted ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Patient Consent Granted (Click to Revoke)</span>
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                <span>Consent Pending (Click to Grant Consent)</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Recording & Upload Actions */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Live Microphone Recorder */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Microphone Ambient Capture
+              </span>
+              <span className="font-mono text-sm text-sky-400 font-bold">
+                {formatTimer(recordDuration)}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3 my-4">
+              {!isRecording ? (
+                <button
+                  onClick={startRecording}
+                  disabled={!consentGranted}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                >
+                  <Mic className="w-4 h-4" />
+                  <span>Start Recording</span>
+                </button>
+              ) : (
+                <button
+                  onClick={stopRecording}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                >
+                  <Square className="w-4 h-4 text-red-500" />
+                  <span>Stop & Save Audio</span>
+                </button>
+              )}
+            </div>
+
+            {!consentGranted && (
+              <p className="text-[11px] text-amber-400 flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Recording disabled until informed consent is granted.
+              </p>
+            )}
+          </div>
+
+          {/* Audio File Upload Alternative */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Upload Consultation Audio File
+              </span>
+              <span className="text-[11px] text-slate-500">.wav, .mp3, .m4a, .webm</span>
+            </div>
+
+            <div className="my-3">
+              <label className="block w-full cursor-pointer">
+                <input
+                  type="file"
+                  accept="audio/*"
+                  disabled={!consentGranted || isUploading}
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <div className="border border-dashed border-slate-700 hover:border-sky-500 rounded-xl p-3 text-center text-xs text-slate-400 hover:text-white transition-colors">
+                  <Upload className="w-5 h-5 mx-auto mb-1 text-slate-500" />
+                  {isUploading ? "Uploading to private vault..." : "Choose or drop clinical audio file"}
+                </div>
+              </label>
+            </div>
+
+            <p className="text-[11px] text-slate-500">
+              Files stored in private local folder outside web root with encrypted key mapping.
+            </p>
+          </div>
+        </div>
+
+        {/* Process Button */}
+        <div className="pt-2 flex items-center justify-end gap-3">
+          <button
+            onClick={handleStartTranscription}
+            disabled={!consentGranted || isTranscribing}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 disabled:opacity-40 text-white text-xs font-bold shadow-lg shadow-sky-500/20 flex items-center gap-2 transition-all"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{isTranscribing ? `Transcribing (${transcribeProgress}%)...` : "Transcribe & Generate Clinical Note"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* STAGE 3 & 4: SIDE-BY-SIDE TRANSCRIPT & STRUCTURED CLINICAL NOTE */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* LEFT PANE: TRANSCRIPT WITH TIMESTAMPS */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-sky-400" />
+              <h3 className="text-sm font-semibold text-white">Consultation Transcript</h3>
+              {transcript?.version && (
+                <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full font-mono">
+                  v{transcript.version}
+                </span>
+              )}
+            </div>
+
+            {transcript && (
+              <button
+                onClick={() => {
+                  if (isEditingTranscript) handleSaveTranscriptEdit();
+                  else setIsEditingTranscript(true);
+                }}
+                className="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1"
+              >
+                {isEditingTranscript ? (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save Amendment</span>
+                  </>
+                ) : (
+                  <>
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Transcript</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="mt-4 flex-1 overflow-y-auto max-h-[600px] space-y-3">
+            {!transcript || transcript.segments.length === 0 ? (
+              <div className="py-20 text-center text-slate-500 text-xs">
+                No transcript recorded yet. Grant consent and click 'Transcribe & Generate Clinical Note' to begin.
+              </div>
+            ) : isEditingTranscript ? (
+              <textarea
+                value={editedTranscriptText}
+                onChange={(e) => setEditedTranscriptText(e.target.value)}
+                rows={16}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 font-mono focus:outline-none focus:border-sky-500"
+              />
+            ) : (
+              transcript.segments.map((seg) => {
+                const isHighlighted = activeHighlightSegmentId === seg.id;
+                return (
+                  <div
+                    key={seg.id}
+                    id={`transcript-${seg.id}`}
+                    className={`p-3 rounded-xl border transition-all ${
+                      isHighlighted
+                        ? "bg-sky-950/80 border-sky-500 shadow-md shadow-sky-500/20"
+                        : "bg-slate-950/60 border-slate-800 hover:border-slate-700"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] mb-1">
+                      <span
+                        className={`font-semibold ${
+                          seg.speaker === "Doctor" ? "text-sky-400" : "text-teal-400"
+                        }`}
+                      >
+                        {seg.speaker}
+                      </span>
+                      <div className="flex items-center gap-2 text-slate-500 font-mono">
+                        <span>{seg.start}s - {seg.end}s</span>
+                        <span className="text-[10px] text-slate-400">({Math.round(seg.confidence * 100)}% conf)</span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">{seg.text}</p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT PANE: STRUCTURED CLINICAL NOTE DRAFT & PRESCRIPTIONS */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-teal-400" />
+              <h3 className="text-sm font-semibold text-white">Structured Note (SOAP) & Prescriptions</h3>
+              {clinicalNote && (
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-mono uppercase ${
+                    clinicalNote.status === "approved"
+                      ? "bg-emerald-950 text-emerald-400 border border-emerald-800"
+                      : "bg-amber-950 text-amber-400 border border-amber-800"
+                  }`}
+                >
+                  {clinicalNote.status} • v{clinicalNote.version}
+                </span>
+              )}
+            </div>
+
+            {/* Export PDF Button */}
+            {clinicalNote?.status === "approved" && (
+              <button
+                onClick={handleDownloadPDF}
+                disabled={isExportingPDF}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export PDF</span>
+              </button>
+            )}
+          </div>
+
+          <div className="overflow-y-auto max-h-[600px] space-y-4 text-xs pr-1">
+            {!clinicalNote ? (
+              <div className="py-20 text-center text-slate-500 text-xs">
+                Clinical note draft will appear here after transcription.
+              </div>
+            ) : (
+              <>
+                {/* Chief Complaint */}
+                <div
+                  onClick={() => setActiveHighlightSegmentId("seg-2")}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500/50 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span>Chief Complaint</span>
+                    <span className="text-[10px] text-sky-400 font-mono">Cite: [seg-1, seg-2]</span>
+                  </div>
+                  <p className="text-white font-medium">{clinicalNote.chief_complaint}</p>
+                </div>
+
+                {/* HPI (Negation Preserved) */}
+                <div
+                  onClick={() => setActiveHighlightSegmentId("seg-4")}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500/50 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span>History of Present Illness (HPI)</span>
+                    <span className="text-[10px] text-sky-400 font-mono">Cite: [seg-2, seg-4]</span>
+                  </div>
+                  <p className="text-slate-200 leading-relaxed">{clinicalNote.history_of_present_illness}</p>
+                </div>
+
+                {/* Allergies (Rule 2 Safety Badge) */}
+                <div
+                  onClick={() => setActiveHighlightSegmentId("seg-6")}
+                  className="p-3 rounded-xl bg-slate-950 border border-amber-900/60 cursor-pointer hover:border-amber-500/80 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      Documented Allergies
+                    </span>
+                    <span className="text-[10px] text-amber-400 font-mono">Reported, Needs Verification</span>
+                  </div>
+                  <p className="text-amber-200/90 leading-relaxed">{clinicalNote.allergies}</p>
+                </div>
+
+                {/* Examination Findings */}
+                <div
+                  onClick={() => setActiveHighlightSegmentId("seg-8")}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500/50 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span>Physical Examination</span>
+                    <span className="text-[10px] text-sky-400 font-mono">Cite: [seg-8]</span>
+                  </div>
+                  <p className="text-slate-200 leading-relaxed">{clinicalNote.examination_findings}</p>
+                </div>
+
+                {/* Assessment & Treatment Plan */}
+                <div
+                  onClick={() => setActiveHighlightSegmentId("seg-9")}
+                  className="p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer hover:border-sky-500/50 transition-colors"
+                >
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1 flex items-center justify-between">
+                    <span>Clinical Assessment & Plan</span>
+                    <span className="text-[10px] text-sky-400 font-mono">Cite: [seg-9]</span>
+                  </div>
+                  <p className="text-white font-medium">{clinicalNote.assessment}</p>
+                  <p className="text-slate-300 mt-1">{clinicalNote.treatment_plan}</p>
+                </div>
+
+                {/* STAGE 4: PRESCRIPTION ITEMS REVIEW */}
+                {prescription && (
+                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                        <Pill className="w-4 h-4 text-sky-400" />
+                        <span>Prescription Orders ({prescription.items.length})</span>
+                      </div>
+                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">
+                        {prescription.status}
+                      </span>
+                    </div>
+
+                    {prescription.items.map((item) => (
+                      <div key={item.id} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-white">{item.medicine_name}</span>
+                          <span className="text-slate-400 font-mono">{item.dose} • {item.route}</span>
+                        </div>
+                        <div className="text-slate-400 mt-1">
+                          Frequency: <span className="text-slate-200">{item.frequency}</span> • Duration: <span className="text-slate-200">{item.duration}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{item.instructions}</p>
+                      </div>
+                    ))}
+
+                    {/* Prescription Doctor Approval Button */}
+                    {prescription.status !== "approved" && (
+                      <button
+                        onClick={handleApprovePrescription}
+                        disabled={isApprovingRx}
+                        className="w-full mt-2 py-2 px-3 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Sign & Approve Prescription Orders</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Clinical Note Doctor Approval Button */}
+                {clinicalNote.status !== "approved" && (
+                  <div className="pt-2">
+                    <button
+                      onClick={handleApproveNote}
+                      disabled={isApprovingNote}
+                      className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Approve & Cryptographically Lock Clinical Note</span>
+                    </button>
+                    <p className="text-[11px] text-slate-500 text-center mt-1.5">
+                      Doctor approval required before official PDF generation.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

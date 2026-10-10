@@ -1,0 +1,41 @@
+sentence,label
+"Patient complains of sharp chest tightness on exertion",symptom
+"Reports persistent dry cough and fatigue for four days",symptom
+"Throat feels scratchy and painful when swallowing",symptom
+"Patient experiences severe throbbing migraine on right side",symptom
+"Complains of shortness of breath when climbing stairs",symptom
+"Nausea and dizziness since yesterday evening",symptom
+"Describes mild burning sensation in epigastric region",symptom
+"Patient has high fever and body chills since last night",symptom
+"History of hypertension managed with Lisinopril 10mg",medical_history
+"Diagnosed with Type 2 Diabetes Mellitus seven years ago",medical_history
+"Childhood asthma resolved in adolescence",medical_history
+"Underwent laparoscopic cholecystectomy in 2018",medical_history
+"Family history significant for coronary artery disease in father",medical_history
+"Known chronic osteoarthritis affecting bilateral knees",medical_history
+"Past history of depression treated with Sertraline",medical_history
+"Prior history of deep vein thrombosis following orthopedic surgery",medical_history
+"Lungs sound clear bilaterally to auscultation with no wheezing",examination
+"Heart regular rate and rhythm with normal S1 and S2",examination
+"Abdomen is soft non-tender with normal active bowel sounds",examination
+"Bilateral lower extremities show no pedal edema or cyanosis",examination
+"Blood pressure measured at 128 over 82 millimeters of mercury",examination
+"Pupils are equal round and reactive to light and accommodation",examination
+"Pharynx shows mild erythema without exudates or tonsillar enlargement",examination
+"Cranial nerves 2 through 12 grossly intact on neurologic exam",examination
+"Prescribe Amoxicillin 500mg orally three times daily for seven days",treatment_plan
+"Initiate Dextromethorphan cough syrup 10mL every eight hours as needed",treatment_plan
+"Advised oral hydration rest and warm salt water gargles",treatment_plan
+"Increase Metformin to 1000mg twice daily with meals",treatment_plan
+"Apply topical hydrocortisone cream to rash twice a day",treatment_plan
+"Start Atorvastatin 20mg at bedtime for lipid management",treatment_plan
+"Administer annual influenza vaccination today in left deltoid",treatment_plan
+"Prescribe Albuterol inhaler two puffs every four hours as needed for wheeze",treatment_plan
+"Follow up in clinic in two weeks for blood pressure recheck",follow_up
+"Return immediately if fever exceeds 101 or shortness of breath worsens",follow_up
+"Repeat basic metabolic panel and HbA1c in three months",follow_up
+"Schedule routine screening colonoscopy within six months",follow_up
+"Call the nurse triage line if cough persists past day seven",follow_up
+"Follow up with cardiology if palpitations recur during exercise",follow_up
+"Re-evaluate symptoms if no clinical improvement within 48 hours",follow_up
+"Return to urgent care or emergency room if chest pain develops",follow_up
