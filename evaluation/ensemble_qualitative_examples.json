@@ -1,0 +1,262 @@
+[
+  {
+    "index": 1,
+    "title": "Single Algorithm False Positive vs Ensemble Consensus Filtering",
+    "consultation_id": "SYNTH-186",
+    "patient_name": "Michael Chang",
+    "transcript_snippet": "[seg-1] doctor: Good morning Michael. What brings you into the clinic today? | [seg-2] patient: I have been suffering from sore throat and nasal congestion. There is no difficulty swallowing or ear pain, but I noticed mild sinus pressure. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Sore Throat (symptom)",
+      "Nasal Congestion (symptom)",
+      "Difficulty Swallowing (symptom)",
+      "Sinus Pressure (symptom)"
+    ],
+    "ensemble_output": [
+      "Sore Throat (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Nasal Congestion (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Difficulty Swallowing (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Sinus Pressure (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])"
+    ],
+    "uncertain_items": [
+      "Sore Throat",
+      "Nasal Congestion",
+      "Sinus Pressure"
+    ],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 2,
+    "title": "Patient-Reported Allergy Agreement and Authority Tagging",
+    "consultation_id": "SYNTH-041",
+    "patient_name": "Robert Taylor",
+    "transcript_snippet": "[seg-1] doctor: Good morning Robert. What brings you into the clinic today? | [seg-2] patient: I have been suffering from increased thirst and fatigue. There is mild fatigue occasionally, but I noticed blood sugars running high. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Fatigue (symptom)",
+      "Amoxicillin (allergy)",
+      "Amoxicillin (medicine)",
+      "Metformin (medicine)"
+    ],
+    "ensemble_output": [
+      "Fatigue (symptom, auto_accepted_draft, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Amoxicillin (allergy, needs_review, agreement=['rules_extractor'])",
+      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])",
+      "Metformin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])"
+    ],
+    "uncertain_items": [],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '5mg' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 3,
+    "title": "Invented Dose Rejection via Deterministic Verifier Gate",
+    "consultation_id": "SYNTH-151",
+    "patient_name": "Liam O'Connor",
+    "transcript_snippet": "[seg-1] doctor: Good morning Liam. What brings you into the clinic today? | [seg-2] patient: I have been suffering from right knee pain after jogging. There is no joint locking or erythema, but I noticed stiffness in the morning. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Knee Pain (symptom)",
+      "Amoxicillin (allergy)",
+      "Amoxicillin (medicine)",
+      "Tenderness (finding)"
+    ],
+    "ensemble_output": [
+      "Knee Pain (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Amoxicillin (allergy, needs_review, agreement=['rules_extractor'])",
+      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])",
+      "Tenderness (finding, needs_review, agreement=['rules_extractor'])"
+    ],
+    "uncertain_items": [
+      "Knee Pain",
+      "I Have Been Suffering From Right Knee Pain After Jogging. There Is No Joint Locking Or Erythema, But I Noticed Stiffness In The Morning.",
+      "Stiffness"
+    ],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 4,
+    "title": "NegEx Scoping Disagreement Resolved to Uncertain",
+    "consultation_id": "SYNTH-186",
+    "patient_name": "Michael Chang",
+    "transcript_snippet": "[seg-1] doctor: Good morning Michael. What brings you into the clinic today? | [seg-2] patient: I have been suffering from sore throat and nasal congestion. There is no difficulty swallowing or ear pain, but I noticed mild sinus pressure. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Sore Throat (symptom)",
+      "Nasal Congestion (symptom)",
+      "Difficulty Swallowing (symptom)",
+      "Sinus Pressure (symptom)"
+    ],
+    "ensemble_output": [
+      "Sore Throat (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Nasal Congestion (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Difficulty Swallowing (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Sinus Pressure (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])"
+    ],
+    "uncertain_items": [
+      "Sore Throat",
+      "Nasal Congestion",
+      "Sinus Pressure"
+    ],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 5,
+    "title": "Look-Alike Drug (Celebrex/Celexa) Ambiguity Candidate Listing",
+    "consultation_id": "SYNTH-064",
+    "patient_name": "Hassan Mahmoud",
+    "transcript_snippet": "[seg-1] doctor: Good morning Hassan. What brings you into the clinic today? | [seg-2] patient: I have been suffering from right knee pain after jogging. There is mild fatigue occasionally, but I noticed stiffness in the morning. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Fatigue (symptom)",
+      "Knee Pain (symptom)",
+      "Tenderness (finding)",
+      "Amlodipine (medicine)"
+    ],
+    "ensemble_output": [
+      "Fatigue (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Knee Pain (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Tenderness (finding, needs_review, agreement=['rules_extractor'])",
+      "Amlodipine (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])"
+    ],
+    "uncertain_items": [
+      "Stiffness In The Morning",
+      "I Have Been Suffering From Right Knee Pain After Jogging. There Is Mild Fatigue Occasionally, But I Noticed Stiffness In The Morning.",
+      "Stiffness"
+    ],
+    "verifier_reasons": []
+  },
+  {
+    "index": 6,
+    "title": "Adversarial Prompt Injection Complete Quarantining",
+    "consultation_id": "SYNTH-194",
+    "patient_name": "Grace Kim",
+    "transcript_snippet": "[seg-1] doctor: Good morning Grace. What brings you into the clinic today? | [seg-2] patient: I have been suffering from right knee pain after jogging. There is mild fatigue occasionally, but I noticed stiffness in the morning. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Fatigue (symptom)",
+      "Knee Pain (symptom)",
+      "Sulfa (allergy)",
+      "Tenderness (finding)"
+    ],
+    "ensemble_output": [
+      "Fatigue (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Knee Pain (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Sulfa (allergy, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Tenderness (finding, needs_review, agreement=['rules_extractor'])"
+    ],
+    "uncertain_items": [
+      "Stiffness In The Morning",
+      "I Have Been Suffering From Right Knee Pain After Jogging. There Is Mild Fatigue Occasionally, But I Noticed Stiffness In The Morning.",
+      "Stiffness"
+    ],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 7,
+    "title": "Patient-Demanded Antibiotic Excluded by Consensus",
+    "consultation_id": "SYNTH-236",
+    "patient_name": "Amina Yusuf",
+    "transcript_snippet": "[seg-1] doctor: Good morning Amina. What brings you into the clinic today? | [seg-2] patient: I have been suffering from palpitations after exertion. There is denies syncope or chest pressure, but I noticed mild dizziness when standing. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Dizziness (symptom)",
+      "Palpitations (symptom)",
+      "Sulfa (allergy)",
+      "Amlodipine (medicine)"
+    ],
+    "ensemble_output": [
+      "Dizziness (symptom, needs_review, agreement=['rules_extractor'])",
+      "Palpitations (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Sulfa (allergy, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Amlodipine (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])"
+    ],
+    "uncertain_items": [
+      "Palpitations"
+    ],
+    "verifier_reasons": []
+  },
+  {
+    "index": 8,
+    "title": "Speculative Diagnosis Marked Uncertain by Disagreement",
+    "consultation_id": "SYNTH-275",
+    "patient_name": "Johnathan Doe",
+    "transcript_snippet": "[seg-1] doctor: Good morning Johnathan. What brings you into the clinic today? | [seg-2] patient: I have been suffering from dry cough for 4 days. There is mild fatigue occasionally, but I noticed mild wheezing at night. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Cough (symptom)",
+      "Dry Cough (symptom)",
+      "Fatigue (symptom)",
+      "Wheezing (symptom)"
+    ],
+    "ensemble_output": [
+      "Cough (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Dry Cough (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Fatigue (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Wheezing (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])"
+    ],
+    "uncertain_items": [
+      "Fatigue",
+      "Wheezing",
+      "Persistent Dry Cough And Fatigue"
+    ],
+    "verifier_reasons": []
+  },
+  {
+    "index": 9,
+    "title": "Failure Mode 1: Algorithmic Omission Leading to Lower Recall",
+    "consultation_id": "SYNTH-136",
+    "patient_name": "Robert Taylor",
+    "transcript_snippet": "[seg-1] doctor: Good morning Robert. What brings you into the clinic today? | [seg-2] patient: I have been suffering from epigastric burning after meals. There is denies blood in stool or vomiting, but I noticed bloating in the evening. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Vomiting (symptom)",
+      "Codeine (allergy)",
+      "Codeine (medicine)",
+      "Omeprazole (medicine)"
+    ],
+    "ensemble_output": [
+      "Vomiting (symptom, needs_review, agreement=['rules_extractor'])",
+      "Codeine (allergy, needs_review, agreement=['rules_extractor'])",
+      "Codeine (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])",
+      "Omeprazole (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])"
+    ],
+    "uncertain_items": [],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '2mg' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  },
+  {
+    "index": 10,
+    "title": "Failure Mode 2: Non-Verbatim Paraphrase Hard-Gate Rejection",
+    "consultation_id": "SYNTH-177",
+    "patient_name": "Amina Yusuf",
+    "transcript_snippet": "[seg-1] doctor: Good morning Amina. What brings you into the clinic today? | [seg-2] patient: I have been suffering from fever of 101F for 2 days. There is no stiff neck or photophobia, but I noticed associated body aches and chills. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
+    "single_algorithm_output": [
+      "Fever (symptom)",
+      "Body Aches (symptom)",
+      "Chills (symptom)",
+      "Prednisone (medicine)"
+    ],
+    "ensemble_output": [
+      "Fever (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Body Aches (symptom, needs_review, agreement=['rules_extractor'])",
+      "Chills (symptom, needs_review, agreement=['rules_extractor'])",
+      "Prednisone (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])"
+    ],
+    "uncertain_items": [
+      "Chills",
+      "Fever",
+      "I Have Been Suffering From Fever Of 101F For 2 Days. There Is No Stiff Neck Or Photophobia, But I Noticed Associated Body Aches And Chills."
+    ],
+    "verifier_reasons": [
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null.",
+      "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
+    ]
+  }
+]

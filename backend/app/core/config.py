@@ -18,10 +18,15 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "mediscribe-super-secret-jwt-key-for-development-2026-secure-random-32bytes"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    REFRESH_TOKEN_EXPIRE_MINUTES: int = 10080
+    FILE_SIGNING_SECRET: str = "mediscribe-file-signing-hmac-key-2026-secure"
+    MAX_FAILED_LOGIN_ATTEMPTS: int = 5
+    ACCOUNT_LOCKOUT_MINUTES: int = 15
+
 
     # AI Providers
     TRANSCRIPTION_PROVIDER: str = "mock"
-    SUMMARIZATION_PROVIDER: str = "mock"
+    SUMMARIZATION_PROVIDER: str = "ensemble"
     WHISPER_MODEL_SIZE: str = "base"
 
     # Storage

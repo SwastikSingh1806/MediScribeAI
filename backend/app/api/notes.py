@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.db.models import Encounter, Transcript, ClinicalNote, Prescription, PrescriptionItem, Patient, User, AudioAsset
 from app.schemas.clinical_note import ClinicalNoteResponse, ClinicalNoteUpdate
-from app.core.security import get_current_user, record_audit, require_role
+from app.core.security import get_current_user, record_audit, require_role, check_rate_limit
 from app.services.transcription import get_transcription_service
 from app.services.summarization import get_summarization_service
 from app.services.pdf_export import PDFExportService
@@ -50,6 +50,10 @@ def start_transcription_job(
     current_user: User = Depends(get_current_user),
     request: Request = None
 ):
+    # Stage H Security: Rate limit AI transcription requests
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"ai_transcribe:{ip}", max_requests=30, window_seconds=60)
+
     encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
     if not encounter:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
@@ -60,7 +64,7 @@ def start_transcription_job(
     # Consent check
     if encounter.consent_status != "granted":
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Consent must be 'granted' before recording or processing starts."
         )
 
@@ -278,12 +282,17 @@ def update_segment_speaker(
 
 
 @router.post("/encounters/{encounter_id}/notes/generate")
+@router.post("/encounters/{encounter_id}/generate-notes")
 def generate_clinical_notes(
     encounter_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     request: Request = None
 ):
+    # Stage H Security: Rate limit note generation requests
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"ai_generate_note:{ip}", max_requests=30, window_seconds=60)
+
     encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
     if not encounter:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
@@ -475,6 +484,71 @@ def update_clinical_note(
     return ClinicalNoteResponse.model_validate(note)
 
 
+def validate_note_citations(note: ClinicalNote, db: Session) -> None:
+    """
+    Part 3 Bug 1 & Non-Negotiable Safety Rule:
+    A clinical note can ONLY be approved if:
+    1. A valid source transcript exists for the encounter.
+    2. All segment citations in summary_json and prescriptions match real segments in the transcript.
+    Raises HTTPException 422 if either condition fails.
+    """
+    transcript = db.query(Transcript).filter(
+        Transcript.encounter_id == note.encounter_id,
+        Transcript.is_current == True
+    ).first()
+    if not transcript:
+        transcript = db.query(Transcript).filter(
+            Transcript.encounter_id == note.encounter_id
+        ).order_by(Transcript.version.desc()).first()
+
+    if not transcript:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Cannot approve clinical note: encounter has no source transcript record."
+        )
+
+    valid_segment_ids = set()
+    if transcript.segments_json and isinstance(transcript.segments_json, list):
+        for seg in transcript.segments_json:
+            if isinstance(seg, dict) and "id" in seg:
+                valid_segment_ids.add(str(seg["id"]).strip())
+
+    cited_ids = set()
+    summary = note.summary_json or {}
+    for key, val in summary.items():
+        if isinstance(val, dict):
+            for sid in val.get("source_segment_ids") or []:
+                if sid is not None:
+                    cited_ids.add(str(sid).strip())
+            if val.get("source_segment_id") is not None:
+                cited_ids.add(str(val["source_segment_id"]).strip())
+        elif isinstance(val, list):
+            for item in val:
+                if isinstance(item, dict):
+                    for sid in item.get("source_segment_ids") or []:
+                        if sid is not None:
+                            cited_ids.add(str(sid).strip())
+                    if item.get("source_segment_id") is not None:
+                        cited_ids.add(str(item["source_segment_id"]).strip())
+
+    rx_items = db.query(PrescriptionItem).join(Prescription).filter(
+        Prescription.encounter_id == note.encounter_id
+    ).all()
+    for rxi in rx_items:
+        for sid in rxi.source_segment_ids or []:
+            if sid is not None:
+                cited_ids.add(str(sid).strip())
+        if rxi.source_segment_id is not None:
+            cited_ids.add(str(rxi.source_segment_id).strip())
+
+    missing = sorted(list(cited_ids - valid_segment_ids))
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Cannot approve clinical note: citations reference missing transcript segments: {missing}."
+        )
+
+
 @router.post("/clinical-notes/{note_id}/approve", response_model=ClinicalNoteResponse)
 def approve_clinical_note(
     note_id: uuid.UUID,
@@ -500,6 +574,9 @@ def approve_clinical_note(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Forbidden: Mock or sample clinical data cannot be approved as an official medical record."
         )
+
+    # Part 3 Logic Bug 1: State machine requires transcript & valid source citations
+    validate_note_citations(note, db)
 
     if note.status == "approved":
         return ClinicalNoteResponse.model_validate(note)
@@ -698,9 +775,19 @@ def accept_all_high_confidence_items(
     for section_key, val in summary.items():
         if isinstance(val, dict):
             conf = val.get("confidence", "low")
-            if conf == "high":
+            decision = val.get("decision")
+            if conf == "high" or decision == "auto_accepted_draft":
                 val["is_confirmed"] = True
+                val["decision"] = "accepted"
                 accepted_count += 1
+
+    if "prescriptions" in summary and isinstance(summary["prescriptions"], list):
+        for rx in summary["prescriptions"]:
+            if isinstance(rx, dict):
+                if rx.get("confidence") == "high" or rx.get("decision") == "auto_accepted_draft":
+                    rx["is_confirmed"] = True
+                    rx["decision"] = "accepted"
+                    accepted_count += 1
 
     note.summary_json = summary
     flag_modified(note, "summary_json")
@@ -758,6 +845,12 @@ def generate_patient_summary(
         raise HTTPException(
             status_code=400,
             detail="SAFETY REQUIREMENT: Cannot generate patient summary for unapproved drafts. Doctor approval is strictly required before patient sharing."
+        )
+
+    if note.is_mock:
+        raise HTTPException(
+            status_code=400,
+            detail="SAFETY REQUIREMENT: Cannot generate patient summary for mock or sample clinical data."
         )
 
     # Fetch latest approved prescription

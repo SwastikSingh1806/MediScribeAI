@@ -1,0 +1,17 @@
+{
+  "validation_data_hash": "8af306ca3c4d9e260610e845bf14e1c217332254bdca91cca9359f2fdbd21647",
+  "sample_count": 48,
+  "random_seed": 42,
+  "optimal_config": {
+    "weights": {
+      "rules_extractor": 1.2,
+      "spacy_extractor": 1.0,
+      "llm_extractor": 1.4,
+      "ml_extractor": 0.8
+    },
+    "auto_accept_threshold": 0.6,
+    "val_f1": 0.0491,
+    "val_precision": 0.0375,
+    "val_recall": 0.0708
+  }
+}

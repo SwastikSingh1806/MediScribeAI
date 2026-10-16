@@ -85,6 +85,12 @@ export interface ClinicalItem {
   confidence?: "high" | "medium" | "low";
   is_confirmed?: boolean;
   rejection_reason?: string;
+  agreeing_sources?: string[];
+  disagreeing_sources?: string[];
+  family_count?: number;
+  ensemble_score?: number;
+  decision?: "auto_accepted_draft" | "needs_review" | "rejected";
+  verifier_flags?: string[];
 }
 
 export interface PrescriptionItem {
@@ -109,6 +115,12 @@ export interface PrescriptionItem {
   candidate_medicines?: string[];
   is_ambiguous?: boolean;
   warnings?: string[];
+  agreeing_sources?: string[];
+  disagreeing_sources?: string[];
+  family_count?: number;
+  ensemble_score?: number;
+  decision?: "auto_accepted_draft" | "needs_review" | "rejected";
+  verifier_flags?: string[];
 }
 
 export interface Prescription {
@@ -480,4 +492,38 @@ export const api = {
         hard_gate_caps: Record<string, number>;
       };
     }>("/analytics/rl-benchmark"),
+
+  getEnsembleBenchmarkResults: () =>
+    apiRequest<{
+      disclaimer: string;
+      benchmark: {
+        seeds: number[];
+        summary_table: Record<string, {
+          system: string;
+          macro_precision_mean: number;
+          macro_precision_std: number;
+          macro_recall_mean: number;
+          macro_recall_std: number;
+          macro_f1_mean: number;
+          macro_f1_std: number;
+          unsupported_claim_rate_mean: number;
+          invented_dose_count_mean: number;
+          negation_error_rate_mean: number;
+          mean_latency_ms_mean: number;
+          per_kind: Record<string, { precision: number; recall: number; f1: number }>;
+        }>;
+      };
+      qualitative_examples: Array<{
+        index: number;
+        title: string;
+        consultation_id: string;
+        patient_name: string;
+        transcript_snippet: string;
+        single_algorithm_output: string[];
+        ensemble_output: string[];
+        uncertain_items: string[];
+        verifier_reasons: string[];
+      }>;
+      tuned_weights: Record<string, any>;
+    }>("/analytics/ensemble-benchmark"),
 };

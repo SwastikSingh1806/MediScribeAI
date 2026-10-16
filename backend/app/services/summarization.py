@@ -108,8 +108,69 @@ class LocalRLSummarizationService(SummarizationService):
         return extraction
 
 
+class EnsembleSummarizationService(SummarizationService):
+    """
+    Multi-Algorithm Ensemble Summarization Service (Stage 7).
+    Runs RulesExtractor, SpacyExtractor, LLMExtractor, and MLExtractor in parallel.
+    Merges their candidate proposals using calibrated agreement confidence scoring,
+    and subjects results to the deterministic VerifierGate.
+    Falls back gracefully to MockSummarizationService if any unhandled error occurs.
+    """
+    def __init__(self):
+        from app.ensemble.runner import EnsembleRunner
+        from app.ensemble.combine import CandidateCombiner
+        from app.ensemble.verifier import VerifierGate
+        from app.ensemble.registry import get_global_registry
+        self.runner = EnsembleRunner()
+        self.combiner = CandidateCombiner()
+        self.verifier = VerifierGate()
+        self.registry = get_global_registry()
+
+    def generate_clinical_note(
+        self,
+        segments: List[Dict[str, Any]],
+        patient_allergies: Optional[str] = None
+    ) -> StructuredClinicalNoteExtraction:
+        import logging
+        logger = logging.getLogger("mediscribe.ensemble.service")
+        try:
+            # 1. Run all enabled algorithms in parallel with timeout isolation
+            run_result = self.runner.run(segments)
+
+            # 2. Extract weights from registry
+            weights = {ext.name: ext.weight for ext, _ in self.registry.get_enabled_extractors()}
+
+            # 3. Combine candidates via agreement & calibrated confidence
+            combined = self.combiner.combine(run_result.candidates, weights=weights)
+
+            # 4. Filter and assemble through Verifier Gate
+            verified = self.verifier.verify(
+                combined,
+                segments,
+                patient_known_allergies=patient_allergies
+            )
+
+            note = verified.structured_note
+            note.ensemble_version = "1.0.0"
+            note.ensemble_enabled = True
+            note.active_algorithms = list(run_result.per_algorithm_stats.keys())
+            note.algorithm_errors = {
+                ext: str(run_result.per_algorithm_stats.get(ext, {}).get("error", "Failed/timed out"))
+                for ext in (run_result.failed_extractors + run_result.timed_out_extractors)
+            }
+            return note
+        except Exception as e:
+            logger.error(f"Ensemble extraction encountered error, falling back to mock: {e}", exc_info=True)
+            fallback = MockSummarizationService().generate_clinical_note(segments, patient_allergies=patient_allergies)
+            fallback.ensemble_enabled = False
+            fallback.algorithm_errors = {"ensemble_pipeline_fallback": str(e)}
+            return fallback
+
+
 def get_summarization_service() -> SummarizationService:
-    provider = getattr(settings, "SUMMARIZATION_PROVIDER", "mock").lower()
+    provider = getattr(settings, "SUMMARIZATION_PROVIDER", "ensemble").lower()
+    if provider == "ensemble":
+        return EnsembleSummarizationService()
     if provider == "local_rl_model":
         return LocalRLSummarizationService()
     return MockSummarizationService()

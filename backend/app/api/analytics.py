@@ -122,3 +122,45 @@ def get_rl_benchmark_results(
         raise HTTPException(status_code=500, detail=f"Failed to load RL benchmark results: {str(e)}")
 
 
+@router.get("/ensemble-benchmark")
+def get_ensemble_benchmark_results(
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Returns Stage 6 Multi-Algorithm Ensemble Benchmark, Ablation Study, and Qualitative Cases.
+    Labelled strictly as Synthetic Data Only.
+    """
+    results_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "evaluation", "ensemble_benchmark_results.json"))
+    qualitative_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "evaluation", "ensemble_qualitative_examples.json"))
+    weights_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ensemble", "tuned_weights.json"))
+
+    if not os.path.exists(results_path):
+        raise HTTPException(
+            status_code=404,
+            detail="Ensemble benchmark results not found. Execute scripts/evaluate_ensemble.ps1 to generate metrics."
+        )
+
+    try:
+        with open(results_path, "r", encoding="utf-8") as f:
+            bench_data = json.load(f)
+
+        qual_data = []
+        if os.path.exists(qualitative_path):
+            with open(qualitative_path, "r", encoding="utf-8") as f:
+                qual_data = json.load(f)
+
+        tuned_weights = {}
+        if os.path.exists(weights_path):
+            with open(weights_path, "r", encoding="utf-8") as f:
+                tuned_weights = json.load(f)
+
+        return {
+            "disclaimer": "SYNTHETIC DATA ONLY - BCA College Prototype - AI Drafts Require Doctor Approval",
+            "benchmark": bench_data,
+            "qualitative_examples": qual_data,
+            "tuned_weights": tuned_weights
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load ensemble benchmark results: {str(e)}")
+
+

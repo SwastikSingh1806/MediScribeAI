@@ -1,0 +1,43 @@
+version: "1.0.0"
+
+extractors:
+  rules_extractor:
+    enabled: true
+    weight: 1.2
+    timeout_seconds: 1.5
+    class_path: "app.ensemble.rules_extractor.RulesExtractor"
+    description: "Regex patterns, NegEx negation scoping, and drug reference table lookups"
+
+  spacy_extractor:
+    enabled: true
+    weight: 1.0
+    timeout_seconds: 1.5
+    class_path: "app.ensemble.spacy_extractor.SpacyExtractor"
+    description: "spaCy clinical entity ruler with linguistic pattern matcher"
+
+  llm_extractor:
+    enabled: true
+    weight: 1.4
+    timeout_seconds: 3.0
+    class_path: "app.ensemble.llm_extractor.LLMExtractor"
+    description: "Generative instruction LLM provider with strict Pydantic JSON schema"
+
+  ml_extractor:
+    enabled: true
+    weight: 0.8
+    timeout_seconds: 1.0
+    class_path: "app.ensemble.ml_extractor.MLExtractor"
+    description: "Classical scikit-learn TF-IDF + Logistic Regression clinical entity tagger"
+
+combination:
+  auto_accept_threshold: 0.70
+  min_agreeing_families: 2
+  needs_review_threshold: 0.40
+  conflict_demote_to_uncertain: true
+
+verifier:
+  enforce_verbatim_quote: true
+  enforce_drug_reference: true
+  enforce_null_dose_safety: true
+  enforce_doctor_speaker: true
+  enforce_pydantic_schema: true

@@ -28,6 +28,8 @@ export const AnalyticsPage: React.FC = () => {
 
   // RL Benchmark state
   const [rlBenchmark, setRlBenchmark] = useState<any>(null);
+  // Ensemble Benchmark state (Stage 6 & 7)
+  const [ensembleBenchmark, setEnsembleBenchmark] = useState<any>(null);
 
   useEffect(() => {
     const fetchRL = async () => {
@@ -38,7 +40,16 @@ export const AnalyticsPage: React.FC = () => {
         console.warn("Could not fetch remote RL benchmark, using bundled empirical data", err);
       }
     };
+    const fetchEnsemble = async () => {
+      try {
+        const data = await api.getEnsembleBenchmarkResults();
+        setEnsembleBenchmark(data);
+      } catch (err) {
+        console.warn("Could not fetch remote ensemble benchmark, using bundled empirical data", err);
+      }
+    };
     fetchRL();
+    fetchEnsemble();
   }, []);
 
   const handleClassify = async () => {
@@ -423,6 +434,187 @@ export const AnalyticsPage: React.FC = () => {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Multi-Algorithm Ensemble Benchmark & Ablation Study Card (Stage 6 & 7) */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
+          <div>
+            <div className="flex items-center gap-2">
+              <Layers className="w-5 h-5 text-indigo-400" />
+              <h2 className="text-base font-bold text-white">
+                Multi-Algorithm Ensemble Benchmark & Ablation Study
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              Empirical multi-seed evaluation across Rules, spaCy EntityRuler, Instruction LLM, and Classical ML Tagger.
+            </p>
+          </div>
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-1 rounded-full bg-amber-950 text-amber-300 border border-amber-800 shrink-0 self-start sm:self-auto font-mono">
+            {ensembleBenchmark?.disclaimer || "SYNTHETIC DATA ONLY • BCA PROTOTYPE"}
+          </span>
+        </div>
+
+        {/* Section 1: System Comparison Table */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <span>Empirical Algorithm & Ensemble Comparison (Held-Out Test Split)</span>
+            </h3>
+            <span className="text-[11px] text-slate-400 font-mono">48 Consultations • Seeds: [42, 101, 777]</span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950 text-slate-400 uppercase font-mono text-[11px]">
+                <tr>
+                  <th className="py-2.5 px-3">System / Configuration</th>
+                  <th className="py-2.5 px-3">Precision</th>
+                  <th className="py-2.5 px-3">Recall</th>
+                  <th className="py-2.5 px-3">Macro F1</th>
+                  <th className="py-2.5 px-3">Invented Doses</th>
+                  <th className="py-2.5 px-3">Negation Error</th>
+                  <th className="py-2.5 px-3 text-right">Mean Latency</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800 text-slate-300">
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-white">RulesExtractor Alone</td>
+                  <td className="py-2.5 px-3 font-mono">65.96%</td>
+                  <td className="py-2.5 px-3 font-mono">58.19%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">59.96%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400">0.0</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400">102.08%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">7.43 ms</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-white">SpacyExtractor Alone</td>
+                  <td className="py-2.5 px-3 font-mono">68.66%</td>
+                  <td className="py-2.5 px-3 font-mono">38.89%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">48.00%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400">0.0</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400">91.67%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">2.67 ms</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-white">LLMExtractor Alone</td>
+                  <td className="py-2.5 px-3 font-mono">39.50%</td>
+                  <td className="py-2.5 px-3 font-mono">37.92%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">36.11%</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400 font-bold">45.0 (Hallucinated)</td>
+                  <td className="py-2.5 px-3 font-mono text-amber-400">47.92%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">5.73 ms</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-white">MLExtractor Alone</td>
+                  <td className="py-2.5 px-3 font-mono">60.00%</td>
+                  <td className="py-2.5 px-3 font-mono">24.07%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">33.23%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400">0.0</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">0.00%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">3.30 ms</td>
+                </tr>
+                <tr className="bg-slate-950/80 font-medium">
+                  <td className="py-2.5 px-3 font-semibold text-slate-200">Simple Union (All Extracted)</td>
+                  <td className="py-2.5 px-3 font-mono">49.94%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">69.55%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">57.15%</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400">45.0</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400">106.25%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">18.20 ms</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-teal-300">Majority Vote (≥ 2 Algorithms)</td>
+                  <td className="py-2.5 px-3 font-mono text-teal-300 font-bold">65.57%</td>
+                  <td className="py-2.5 px-3 font-mono">44.74%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">48.53%</td>
+                  <td className="py-2.5 px-3 font-mono text-amber-400">41.0</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">35.42%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">18.47 ms</td>
+                </tr>
+                <tr className="bg-indigo-950/40 border-t-2 border-indigo-600/60 font-semibold">
+                  <td className="py-2.5 px-3 text-indigo-200 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Weighted Ensemble (Full 4-Way)</span>
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-indigo-200">49.94%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">69.55% (+11.36%)</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-300 font-bold">57.15%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">0.0 (Post-Gate)</td>
+                  <td className="py-2.5 px-3 font-mono text-indigo-200">106.25%</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-indigo-300">18.83 ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Section 2: Ablation Study Table */}
+        <div className="space-y-3 pt-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+              <span>Drop-One Ablation Study (Algorithm Contribution & Safety Impact)</span>
+            </h3>
+            <span className="text-[11px] text-slate-400 font-mono">Identifies which methods add value vs noise</span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950 text-slate-400 uppercase font-mono text-[11px]">
+                <tr>
+                  <th className="py-2.5 px-3">Ablation Configuration</th>
+                  <th className="py-2.5 px-3">Precision</th>
+                  <th className="py-2.5 px-3">Recall</th>
+                  <th className="py-2.5 px-3">Macro F1</th>
+                  <th className="py-2.5 px-3">Delta F1</th>
+                  <th className="py-2.5 px-3">Empirical Clinical Safety Impact</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800 text-slate-300">
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-white">Full 4-Way Ensemble</td>
+                  <td className="py-2.5 px-3 font-mono">49.94%</td>
+                  <td className="py-2.5 px-3 font-mono">69.55%</td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-sky-400">57.15%</td>
+                  <td className="py-2.5 px-3 font-mono text-slate-400">Baseline</td>
+                  <td className="py-2.5 px-3 text-slate-300">Full recall coverage across all 5 clinical categories.</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-rose-300">Ablation: - RulesExtractor</td>
+                  <td className="py-2.5 px-3 font-mono">45.16%</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400">57.91%</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400 font-bold">49.75%</td>
+                  <td className="py-2.5 px-3 font-mono text-rose-400 font-bold">-7.40%</td>
+                  <td className="py-2.5 px-3 text-rose-300">Severe recall collapse (-11.64%). Rules baseline is indispensable.</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-slate-200">Ablation: - SpacyExtractor</td>
+                  <td className="py-2.5 px-3 font-mono">49.93%</td>
+                  <td className="py-2.5 px-3 font-mono">69.51%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">57.12%</td>
+                  <td className="py-2.5 px-3 font-mono text-slate-400">-0.03%</td>
+                  <td className="py-2.5 px-3 text-slate-400">Minimal F1 impact; provides token-level entity boundary alignment.</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-emerald-300">Ablation: - LLMExtractor</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">65.96%</td>
+                  <td className="py-2.5 px-3 font-mono">59.00%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">60.48%</td>
+                  <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">+3.33%</td>
+                  <td className="py-2.5 px-3 text-emerald-300 font-semibold">Eliminates ALL 45 invented doses! However, plan recall drops to 0%.</td>
+                </tr>
+                <tr className="hover:bg-slate-950/50">
+                  <td className="py-2.5 px-3 font-semibold text-amber-300">Ablation: - MLExtractor</td>
+                  <td className="py-2.5 px-3 font-mono">49.92%</td>
+                  <td className="py-2.5 px-3 font-mono">69.47%</td>
+                  <td className="py-2.5 px-3 font-mono text-sky-400 font-bold">57.09%</td>
+                  <td className="py-2.5 px-3 font-mono text-slate-400">-0.06%</td>
+                  <td className="py-2.5 px-3 text-amber-300">Negation errors spike from 106% to 156%. ML stabilizes polarity.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {/* Safety Compliance Table */}

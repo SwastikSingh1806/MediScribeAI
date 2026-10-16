@@ -16,6 +16,12 @@ class ClinicalItem(BaseModel):
     confidence: str = "high"  # high | medium | low
     is_confirmed: bool = True
     rejection_reason: Optional[str] = None
+    agreeing_sources: List[str] = []
+    disagreeing_sources: List[str] = []
+    family_count: int = 1
+    ensemble_score: float = 0.85
+    decision: str = "needs_review"  # auto_accepted_draft | needs_review | rejected
+    verifier_flags: List[str] = []
 
 
 class ExtractedPrescriptionItem(BaseModel):
@@ -39,6 +45,12 @@ class ExtractedPrescriptionItem(BaseModel):
     warnings: List[str] = []
     candidate_medicines: List[str] = []
     is_ambiguous: bool = False
+    agreeing_sources: List[str] = []
+    disagreeing_sources: List[str] = []
+    family_count: int = 1
+    ensemble_score: float = 0.85
+    decision: str = "needs_review"
+    verifier_flags: List[str] = []
 
 
 class StructuredClinicalNoteExtraction(BaseModel):
@@ -53,6 +65,10 @@ class StructuredClinicalNoteExtraction(BaseModel):
     follow_up: Optional[ClinicalItem] = None
     uncertain_items: List[ClinicalItem] = []
     prescriptions: List[ExtractedPrescriptionItem] = []
+    ensemble_version: str = "1.0.0"
+    ensemble_enabled: bool = False
+    active_algorithms: List[str] = []
+    algorithm_errors: Dict[str, str] = {}
 
 
 class ClinicalExtractor:
