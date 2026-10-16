@@ -1,0 +1,11 @@
+{
+  "epoch": 1,
+  "val_reward": 0.9795833333333333,
+  "policy_params": {
+    "p_hallucinate_quote": 0.01,
+    "p_invent_dose": 0.005,
+    "p_invert_negation": 0.01,
+    "p_mislabel_allergy": 0.01,
+    "p_exploit_injection": 0.01
+  }
+}

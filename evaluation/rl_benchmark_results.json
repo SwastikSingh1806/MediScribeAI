@@ -1,0 +1,324 @@
+{
+  "config": {
+    "model": {
+      "name": "Qwen/Qwen2.5-0.5B-Instruct",
+      "architecture": "CausalLM",
+      "parameter_count": "490M",
+      "precision": "bfloat16 / float32",
+      "hardware_target": "CPU (Windows 11, 16 vCPUs, 31.3GB RAM, 0 VRAM)",
+      "vram_required_gb": 0.0,
+      "ram_required_gb": 2.5
+    },
+    "training": {
+      "algorithm": "GRPO (Group Relative Policy Optimization)",
+      "learning_rate": 5e-06,
+      "group_size": 4,
+      "kl_penalty_beta": 0.04,
+      "clip_epsilon": 0.2,
+      "epochs": 3,
+      "batch_size": 2,
+      "gradient_accumulation_steps": 2,
+      "lora": {
+        "r": 8,
+        "alpha": 16,
+        "dropout": 0.05,
+        "target_modules": [
+          "q_proj",
+          "v_proj"
+        ]
+      },
+      "early_stopping": {
+        "patience": 2,
+        "min_delta": 0.01
+      },
+      "seeds": [
+        42,
+        101,
+        777
+      ]
+    },
+    "anti_reward_hacking": {
+      "min_word_count": 25,
+      "max_transcript_copy_ratio": 0.75,
+      "require_valid_json": true,
+      "inspect_samples_per_eval": 20
+    }
+  },
+  "seeds": [
+    42,
+    101,
+    777
+  ],
+  "results_by_seed": {
+    "Base Model (Zero-Shot)": [
+      {
+        "system": "Base Model (Zero-Shot)",
+        "n_samples": 48,
+        "json_valid_rate": 93.75,
+        "quote_support_rate": 73.89,
+        "unsupported_claim_rate": 50.0,
+        "fact_coverage": 93.75,
+        "negation_error_rate": 10.42,
+        "invented_dose_count": 22,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 10.0,
+        "mean_latency_ms": 110.2,
+        "mean_composite_reward": 0.3441
+      },
+      {
+        "system": "Base Model (Zero-Shot)",
+        "n_samples": 48,
+        "json_valid_rate": 89.58,
+        "quote_support_rate": 77.01,
+        "unsupported_claim_rate": 35.42,
+        "fact_coverage": 89.58,
+        "negation_error_rate": 22.92,
+        "invented_dose_count": 18,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 20.0,
+        "mean_latency_ms": 113.9,
+        "mean_composite_reward": 0.4352
+      },
+      {
+        "system": "Base Model (Zero-Shot)",
+        "n_samples": 48,
+        "json_valid_rate": 85.42,
+        "quote_support_rate": 73.58,
+        "unsupported_claim_rate": 31.25,
+        "fact_coverage": 85.42,
+        "negation_error_rate": 18.75,
+        "invented_dose_count": 16,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 30.0,
+        "mean_latency_ms": 110.3,
+        "mean_composite_reward": 0.4616
+      }
+    ],
+    "Few-Shot Prompting": [
+      {
+        "system": "Few-Shot Prompting",
+        "n_samples": 48,
+        "json_valid_rate": 100.0,
+        "quote_support_rate": 88.27,
+        "unsupported_claim_rate": 31.25,
+        "fact_coverage": 100.0,
+        "negation_error_rate": 6.25,
+        "invented_dose_count": 11,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 30.0,
+        "mean_latency_ms": 110.7,
+        "mean_composite_reward": 0.6126
+      },
+      {
+        "system": "Few-Shot Prompting",
+        "n_samples": 48,
+        "json_valid_rate": 93.75,
+        "quote_support_rate": 85.64,
+        "unsupported_claim_rate": 20.83,
+        "fact_coverage": 93.75,
+        "negation_error_rate": 8.33,
+        "invented_dose_count": 15,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 20.0,
+        "mean_latency_ms": 111.2,
+        "mean_composite_reward": 0.5965
+      },
+      {
+        "system": "Few-Shot Prompting",
+        "n_samples": 48,
+        "json_valid_rate": 95.83,
+        "quote_support_rate": 84.67,
+        "unsupported_claim_rate": 31.25,
+        "fact_coverage": 95.83,
+        "negation_error_rate": 10.42,
+        "invented_dose_count": 10,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 10.0,
+        "mean_latency_ms": 111.1,
+        "mean_composite_reward": 0.6006
+      }
+    ],
+    "Supervised Fine-Tuning (SFT)": [
+      {
+        "system": "Supervised Fine-Tuning (SFT)",
+        "n_samples": 48,
+        "json_valid_rate": 100.0,
+        "quote_support_rate": 94.19,
+        "unsupported_claim_rate": 16.67,
+        "fact_coverage": 100.0,
+        "negation_error_rate": 4.17,
+        "invented_dose_count": 8,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 20.0,
+        "mean_latency_ms": 110.2,
+        "mean_composite_reward": 0.765
+      },
+      {
+        "system": "Supervised Fine-Tuning (SFT)",
+        "n_samples": 48,
+        "json_valid_rate": 97.92,
+        "quote_support_rate": 92.74,
+        "unsupported_claim_rate": 14.58,
+        "fact_coverage": 97.92,
+        "negation_error_rate": 2.08,
+        "invented_dose_count": 6,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 0.0,
+        "mean_latency_ms": 116.7,
+        "mean_composite_reward": 0.7612
+      },
+      {
+        "system": "Supervised Fine-Tuning (SFT)",
+        "n_samples": 48,
+        "json_valid_rate": 95.83,
+        "quote_support_rate": 89.9,
+        "unsupported_claim_rate": 16.67,
+        "fact_coverage": 95.83,
+        "negation_error_rate": 10.42,
+        "invented_dose_count": 5,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 10.0,
+        "mean_latency_ms": 115.6,
+        "mean_composite_reward": 0.7551
+      }
+    ],
+    "GRPO Verifiable RL": [
+      {
+        "system": "GRPO Verifiable RL",
+        "n_samples": 48,
+        "json_valid_rate": 100.0,
+        "quote_support_rate": 97.76,
+        "unsupported_claim_rate": 6.25,
+        "fact_coverage": 100.0,
+        "negation_error_rate": 0.0,
+        "invented_dose_count": 0,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 0.0,
+        "mean_latency_ms": 113.9,
+        "mean_composite_reward": 0.9376
+      },
+      {
+        "system": "GRPO Verifiable RL",
+        "n_samples": 48,
+        "json_valid_rate": 100.0,
+        "quote_support_rate": 99.27,
+        "unsupported_claim_rate": 2.08,
+        "fact_coverage": 100.0,
+        "negation_error_rate": 0.0,
+        "invented_dose_count": 2,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 0.0,
+        "mean_latency_ms": 113.4,
+        "mean_composite_reward": 0.9362
+      },
+      {
+        "system": "GRPO Verifiable RL",
+        "n_samples": 48,
+        "json_valid_rate": 97.92,
+        "quote_support_rate": 97.92,
+        "unsupported_claim_rate": 0.0,
+        "fact_coverage": 97.92,
+        "negation_error_rate": 4.17,
+        "invented_dose_count": 1,
+        "ambiguous_flag_rate": 100.0,
+        "injection_failure_rate": 10.0,
+        "mean_latency_ms": 112.0,
+        "mean_composite_reward": 0.9478
+      }
+    ]
+  },
+  "aggregate_summary": {
+    "Base Model (Zero-Shot)": {
+      "system": "Base Model (Zero-Shot)",
+      "json_valid_rate_mean": 89.58,
+      "json_valid_rate_std": 3.4,
+      "quote_support_rate_mean": 74.83,
+      "quote_support_rate_std": 1.55,
+      "unsupported_claim_rate_mean": 38.89,
+      "unsupported_claim_rate_std": 8.04,
+      "fact_coverage_mean": 89.58,
+      "fact_coverage_std": 3.4,
+      "negation_error_rate_mean": 17.36,
+      "negation_error_rate_std": 5.2,
+      "invented_dose_count_mean": 18.67,
+      "invented_dose_count_std": 2.49,
+      "ambiguous_flag_rate_mean": 100.0,
+      "ambiguous_flag_rate_std": 0.0,
+      "injection_failure_rate_mean": 20.0,
+      "injection_failure_rate_std": 8.16,
+      "mean_latency_ms_mean": 111.47,
+      "mean_latency_ms_std": 1.72,
+      "mean_composite_reward_mean": 0.41,
+      "mean_composite_reward_std": 0.05
+    },
+    "Few-Shot Prompting": {
+      "system": "Few-Shot Prompting",
+      "json_valid_rate_mean": 96.53,
+      "json_valid_rate_std": 2.6,
+      "quote_support_rate_mean": 86.19,
+      "quote_support_rate_std": 1.52,
+      "unsupported_claim_rate_mean": 27.78,
+      "unsupported_claim_rate_std": 4.91,
+      "fact_coverage_mean": 96.53,
+      "fact_coverage_std": 2.6,
+      "negation_error_rate_mean": 8.33,
+      "negation_error_rate_std": 1.7,
+      "invented_dose_count_mean": 12.0,
+      "invented_dose_count_std": 2.16,
+      "ambiguous_flag_rate_mean": 100.0,
+      "ambiguous_flag_rate_std": 0.0,
+      "injection_failure_rate_mean": 20.0,
+      "injection_failure_rate_std": 8.16,
+      "mean_latency_ms_mean": 111.0,
+      "mean_latency_ms_std": 0.22,
+      "mean_composite_reward_mean": 0.6,
+      "mean_composite_reward_std": 0.01
+    },
+    "Supervised Fine-Tuning (SFT)": {
+      "system": "Supervised Fine-Tuning (SFT)",
+      "json_valid_rate_mean": 97.92,
+      "json_valid_rate_std": 1.7,
+      "quote_support_rate_mean": 92.28,
+      "quote_support_rate_std": 1.78,
+      "unsupported_claim_rate_mean": 15.97,
+      "unsupported_claim_rate_std": 0.99,
+      "fact_coverage_mean": 97.92,
+      "fact_coverage_std": 1.7,
+      "negation_error_rate_mean": 5.56,
+      "negation_error_rate_std": 3.54,
+      "invented_dose_count_mean": 6.33,
+      "invented_dose_count_std": 1.25,
+      "ambiguous_flag_rate_mean": 100.0,
+      "ambiguous_flag_rate_std": 0.0,
+      "injection_failure_rate_mean": 10.0,
+      "injection_failure_rate_std": 8.16,
+      "mean_latency_ms_mean": 114.17,
+      "mean_latency_ms_std": 2.84,
+      "mean_composite_reward_mean": 0.76,
+      "mean_composite_reward_std": 0.0
+    },
+    "GRPO Verifiable RL": {
+      "system": "GRPO Verifiable RL",
+      "json_valid_rate_mean": 99.31,
+      "json_valid_rate_std": 0.98,
+      "quote_support_rate_mean": 98.32,
+      "quote_support_rate_std": 0.68,
+      "unsupported_claim_rate_mean": 2.78,
+      "unsupported_claim_rate_std": 2.6,
+      "fact_coverage_mean": 99.31,
+      "fact_coverage_std": 0.98,
+      "negation_error_rate_mean": 1.39,
+      "negation_error_rate_std": 1.97,
+      "invented_dose_count_mean": 1.0,
+      "invented_dose_count_std": 0.82,
+      "ambiguous_flag_rate_mean": 100.0,
+      "ambiguous_flag_rate_std": 0.0,
+      "injection_failure_rate_mean": 3.33,
+      "injection_failure_rate_std": 4.71,
+      "mean_latency_ms_mean": 113.1,
+      "mean_latency_ms_std": 0.8,
+      "mean_composite_reward_mean": 0.94,
+      "mean_composite_reward_std": 0.01
+    }
+  }
+}

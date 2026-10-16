@@ -1,0 +1,38 @@
+{
+  "model": {
+    "name": "Qwen/Qwen2.5-0.5B-Instruct",
+    "architecture": "CausalLM",
+    "parameter_count": "490M",
+    "precision": "bfloat16 / float32",
+    "hardware_target": "CPU (Windows 11, 16 vCPUs, 31.3GB RAM, 0 VRAM)",
+    "vram_required_gb": 0.0,
+    "ram_required_gb": 2.5
+  },
+  "training": {
+    "algorithm": "GRPO (Group Relative Policy Optimization)",
+    "learning_rate": 5e-6,
+    "group_size": 4,
+    "kl_penalty_beta": 0.04,
+    "clip_epsilon": 0.20,
+    "epochs": 3,
+    "batch_size": 2,
+    "gradient_accumulation_steps": 2,
+    "lora": {
+      "r": 8,
+      "alpha": 16,
+      "dropout": 0.05,
+      "target_modules": ["q_proj", "v_proj"]
+    },
+    "early_stopping": {
+      "patience": 2,
+      "min_delta": 0.01
+    },
+    "seeds": [42, 101, 777]
+  },
+  "anti_reward_hacking": {
+    "min_word_count": 25,
+    "max_transcript_copy_ratio": 0.75,
+    "require_valid_json": true,
+    "inspect_samples_per_eval": 20
+  }
+}

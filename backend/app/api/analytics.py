@@ -58,7 +58,8 @@ def get_dashboard_insights(
                 if 0.5 <= diff_min <= 120.0:
                     durations.append(diff_min)
 
-        avg_duration = round(sum(durations) / len(durations), 1) if durations else 14.5
+        has_enough_data = len(durations) >= 2
+        avg_duration = round(sum(durations) / len(durations), 1) if has_enough_data else None
 
         # 4. Most-edited fields (AI weakness analytics)
         # Analyzes notes with multiple versions
@@ -83,4 +84,41 @@ def get_dashboard_insights(
         }
     finally:
         db.close()
+
+
+@router.get("/rl-benchmark")
+def get_rl_benchmark_results(
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Returns Stage 3 & 4 Verifiable Reinforcement Learning (GRPO) evaluation results,
+    including baseline vs GRPO performance, reward component weights, and safety verification.
+    """
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    benchmark_path = os.path.join(repo_root, "evaluation", "rl_benchmark_results.json")
+    rewards_config_path = os.path.join(repo_root, "backend", "app", "rewards", "config.json")
+
+    if not os.path.exists(benchmark_path):
+        raise HTTPException(
+            status_code=404,
+            detail="RL benchmark results not found. Execute scripts/evaluate_rl.ps1 to generate metrics."
+        )
+
+    try:
+        with open(benchmark_path, "r", encoding="utf-8") as f:
+            bench_data = json.load(f)
+
+        reward_weights = {}
+        if os.path.exists(rewards_config_path):
+            with open(rewards_config_path, "r", encoding="utf-8") as f:
+                reward_weights = json.load(f)
+
+        return {
+            "disclaimer": "Reinforcement Learning (GRPO) Experiment - Synthetic Data Only - Purely Experimental Drafts (Doctor Approval Mandatory)",
+            "benchmark": bench_data,
+            "reward_weights": reward_weights
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load RL benchmark results: {str(e)}")
+
 

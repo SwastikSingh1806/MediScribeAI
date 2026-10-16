@@ -153,14 +153,25 @@ export interface DashboardStats {
   active_encounters_count: number;
   draft_notes_count: number;
   total_patients_count: number;
+  avg_consultation_time_minutes?: number | null;
+  has_enough_data?: boolean;
+  message?: string | null;
   recent_encounters: Array<{
     id: string;
     patient_id: string;
     patient_name: string;
     mrn: string;
+    patient_age?: number | null;
+    patient_gender?: string;
+    reason_for_visit?: string;
+    doctor_name?: string;
+    effective_status?: string;
+    note_status?: string | null;
     encounter_date: string;
     consent_status: string;
     status: string;
+    started_at?: string | null;
+    ended_at?: string | null;
   }>;
 }
 
@@ -199,7 +210,7 @@ export const registerToast = (cb: (msg: string, type: "error" | "success" | "inf
 
 export async function apiRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit & { silent404?: boolean; silent?: boolean } = {}
 ): Promise<T> {
   const token = localStorage.getItem("mediscribe_token");
   const headers: Record<string, string> = {
@@ -240,7 +251,8 @@ export async function apiRequest<T>(
       } catch {
         // fallback
       }
-      if (toastCallback) toastCallback(errorMsg, "error");
+      const shouldSuppressToast = options.silent || (options.silent404 && response.status === 404);
+      if (toastCallback && !shouldSuppressToast) toastCallback(errorMsg, "error");
       throw new ApiError(response.status, errorMsg);
     }
 
@@ -269,6 +281,8 @@ export const api = {
 
   getDashboardStats: () => apiRequest<DashboardStats>("/encounters/dashboard/stats"),
 
+  getDashboardSummary: () => apiRequest<DashboardStats>("/encounters/dashboard/summary"),
+
   getPatients: (search?: string) =>
     apiRequest<Patient[]>(`/patients${search ? `?q=${encodeURIComponent(search)}` : ""}`),
 
@@ -284,10 +298,19 @@ export const api = {
 
   getEncounter: (id: string) => apiRequest<Encounter>(`/encounters/${id}`),
 
-  createEncounter: (patientId: string) =>
+  createEncounter: (patientId: string, idempotencyKey?: string) =>
     apiRequest<Encounter>("/encounters", {
       method: "POST",
-      body: JSON.stringify({ patient_id: patientId }),
+      body: JSON.stringify({
+        patient_id: patientId,
+        idempotency_key: idempotencyKey || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined)
+      }),
+    }),
+
+  updateEncounterStatus: (encounterId: string, status: string) =>
+    apiRequest<Encounter>(`/encounters/${encounterId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
     }),
 
   updateConsent: (encounterId: string, consent_status: "granted" | "revoked") =>
@@ -302,6 +325,33 @@ export const api = {
       body: formData,
     }),
 
+  uploadAudioChunk: (encounterId: string, formData: FormData) =>
+    apiRequest<{ recording_id: string; chunk_index: number; total_chunks: number; received_bytes: number }>(
+      `/encounters/${encounterId}/recordings/chunks`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    ),
+
+  completeChunkedRecording: (encounterId: string, formData: FormData) =>
+    apiRequest<{ id: string; encounter_id: string; filename: string; size_bytes: number; duration_seconds: number; storage_mode: string; status: string }>(
+      `/encounters/${encounterId}/recordings/complete`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    ),
+
+  getRecordingInfo: (encounterId: string) =>
+    apiRequest<{ has_audio: boolean; id?: string; filename?: string; size_bytes?: number; duration_seconds?: number; created_at?: string }>(
+      `/encounters/${encounterId}/recordings`,
+      { silent404: true }
+    ),
+
+  getAudioStreamUrl: (encounterId: string) =>
+    `http://localhost:8000/api/v1/encounters/${encounterId}/recordings/audio`,
+
   transcribeEncounter: (encounterId: string) =>
     apiRequest<{ job_id: string; status: string }>(`/encounters/${encounterId}/transcribe`, {
       method: "POST",
@@ -310,7 +360,7 @@ export const api = {
   getJobStatus: (jobId: string) => apiRequest<any>(`/jobs/${jobId}`),
 
   getTranscript: (encounterId: string) =>
-    apiRequest<TranscriptData>(`/encounters/${encounterId}/transcript`),
+    apiRequest<TranscriptData>(`/encounters/${encounterId}/transcript`, { silent404: true }),
 
   updateTranscript: (encounterId: string, raw_text: string) =>
     apiRequest<any>(`/encounters/${encounterId}/transcript`, {
@@ -417,4 +467,17 @@ export const api = {
       most_edited_fields: Array<{ field: string; edit_rate_pct: number; reason: string }>;
       ai_weakness_insight: string;
     }>("/analytics/dashboard-insights"),
+
+  getRLBenchmarkResults: () =>
+    apiRequest<{
+      disclaimer: string;
+      benchmark: {
+        config: any;
+        aggregate_summary: Record<string, any>;
+      };
+      reward_weights: {
+        weights: Record<string, number>;
+        hard_gate_caps: Record<string, number>;
+      };
+    }>("/analytics/rl-benchmark"),
 };
