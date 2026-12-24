@@ -979,9 +979,9 @@ export const api = {
     }),
 
   exportActiveLearningDataset: async (minEditRatio?: number) => {
-    const token = localStorage.getItem("access_token");
+    const token = localStorage.getItem("mediscribe_token");
     const query = minEditRatio !== undefined ? `?min_edit_ratio=${minEditRatio}` : "";
-    const res = await fetch(`/api/v1/analytics/active-learning/export${query}`, {
+    const res = await fetch(`${API_BASE}/analytics/active-learning/export${query}`, {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
