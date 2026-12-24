@@ -5,22 +5,28 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_DEV_DEFAULT_JWT_SECRET = "mediscribe-super-secret-jwt-key-for-development-2026-secure-random-32bytes"
+_DEV_DEFAULT_FILE_SIGNING_SECRET = "mediscribe-file-signing-hmac-key-2026-secure"
+_DEV_DEFAULT_DB_PASSWORD = "visionscribe_secret"
+_NON_PROD_ENVS = ("development", "dev", "local", "test", "testing")
+
+
 class Settings(BaseSettings):
     APP_NAME: str = "MediScribe AI"
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     PORT: int = 8000
 
     # PostgreSQL Database URL
-    DATABASE_URL: str = "postgresql://visionscribe:visionscribe_secret@localhost:5432/visionscribe_db"
+    DATABASE_URL: str = f"postgresql://visionscribe:{_DEV_DEFAULT_DB_PASSWORD}@localhost:5432/visionscribe_db"
     DB_SCHEMA: str = "mediscribe"
 
     # Security & JWT Auth
-    JWT_SECRET_KEY: str = "mediscribe-super-secret-jwt-key-for-development-2026-secure-random-32bytes"
+    JWT_SECRET_KEY: str = _DEV_DEFAULT_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 10080
-    FILE_SIGNING_SECRET: str = "mediscribe-file-signing-hmac-key-2026-secure"
+    FILE_SIGNING_SECRET: str = _DEV_DEFAULT_FILE_SIGNING_SECRET
     MAX_FAILED_LOGIN_ATTEMPTS: int = 5
     ACCOUNT_LOCKOUT_MINUTES: int = 15
 
@@ -129,6 +135,28 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Configuration Error: SUPABASE_SERVICE_ROLE_KEY is required when STORAGE_BACKEND='supabase'. "
                     "Set SUPABASE_SERVICE_ROLE_KEY in backend/.env. (Do not expose this key to clients)."
+                )
+        return self
+
+    @model_validator(mode="after")
+    def validate_production_security(self):
+        env = (self.ENVIRONMENT or "development").lower().strip()
+        if env not in _NON_PROD_ENVS:
+            if self.DEBUG:
+                raise ValueError(
+                    f"Configuration Error: DEBUG must be False when ENVIRONMENT='{self.ENVIRONMENT}'."
+                )
+            if not self.JWT_SECRET_KEY or self.JWT_SECRET_KEY == _DEV_DEFAULT_JWT_SECRET or len(self.JWT_SECRET_KEY) < 32:
+                raise ValueError(
+                    f"Configuration Error: JWT_SECRET_KEY must be set to a unique >=32-character secret when ENVIRONMENT='{self.ENVIRONMENT}'."
+                )
+            if not self.FILE_SIGNING_SECRET or self.FILE_SIGNING_SECRET == _DEV_DEFAULT_FILE_SIGNING_SECRET or len(self.FILE_SIGNING_SECRET) < 32:
+                raise ValueError(
+                    f"Configuration Error: FILE_SIGNING_SECRET must be set to a unique >=32-character secret when ENVIRONMENT='{self.ENVIRONMENT}'."
+                )
+            if _DEV_DEFAULT_DB_PASSWORD in (self.DATABASE_URL or ""):
+                raise ValueError(
+                    f"Configuration Error: DATABASE_URL must not use the default development password when ENVIRONMENT='{self.ENVIRONMENT}'."
                 )
         return self
 

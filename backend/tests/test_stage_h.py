@@ -190,3 +190,43 @@ def test_get_current_user_requires_access_token_type():
         token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
         res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
         assert res.status_code == 401, f"Expected 401 for token type={bad_type!r}"
+
+
+def test_production_config_rejects_default_secrets_and_debug():
+    """Non-dev environments must fail fast with default secrets, default DB password, or DEBUG=True."""
+    from pydantic import ValidationError
+    from app.core.config import (
+        Settings,
+        _DEV_DEFAULT_JWT_SECRET,
+        _DEV_DEFAULT_FILE_SIGNING_SECRET,
+    )
+
+    valid_prod = dict(
+        _env_file=None,
+        ENVIRONMENT="production",
+        DEBUG=False,
+        JWT_SECRET_KEY="a" * 40,
+        FILE_SIGNING_SECRET="b" * 40,
+        DATABASE_URL="postgresql://appuser:strong_unique_pw@db.example.com:5432/mediscribe",
+        STORAGE_BACKEND="local",
+    )
+    # Valid config passes
+    assert Settings(**valid_prod).DEBUG is False
+
+    # DEBUG=True rejected
+    with pytest.raises(ValidationError):
+        Settings(**{**valid_prod, "DEBUG": True})
+
+    # Default or short JWT secret rejected
+    with pytest.raises(ValidationError):
+        Settings(**{**valid_prod, "JWT_SECRET_KEY": _DEV_DEFAULT_JWT_SECRET})
+    with pytest.raises(ValidationError):
+        Settings(**{**valid_prod, "JWT_SECRET_KEY": "too-short"})
+
+    # Default file signing secret rejected
+    with pytest.raises(ValidationError):
+        Settings(**{**valid_prod, "FILE_SIGNING_SECRET": _DEV_DEFAULT_FILE_SIGNING_SECRET})
+
+    # Default DB password rejected
+    with pytest.raises(ValidationError):
+        Settings(**{**valid_prod, "DATABASE_URL": "postgresql://visionscribe:visionscribe_secret@localhost:5432/db"})
