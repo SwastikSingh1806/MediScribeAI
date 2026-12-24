@@ -1,4 +1,5 @@
 {
+  "simulation_mode": true,
   "epoch": 1,
   "val_reward": 0.9795833333333333,
   "policy_params": {

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-MediScribe AI - Verifiable Reinforcement Learning Experiment (GRPO & Baselines)
-Evaluates Base Model, Few-Shot, SFT, and GRPO using verifiable clinical rewards.
-Hardware Target: CPU (Windows 11, 16 vCPUs, 31.3GB RAM, 0 VRAM).
+MediScribe AI - Verifiable Reward Harness & Policy Simulation (GRPO & Baselines)
+Evaluates simulated Base, Few-Shot, SFT, and GRPO-style policies against the
+verifiable clinical reward functions in app.rewards.
+
+NOTE: This script runs a pure-Python probabilistic policy simulator
+(ClinicalModelSimulator) to validate the reward harness and evaluation pipeline
+on CPU without loading or fine-tuning Qwen/Qwen2.5-0.5B-Instruct weights.
 Strict Safety Gate: AI only drafts; never replaces doctor approval gate.
 """
 
@@ -181,10 +185,10 @@ def run_grpo_training(train_data: List[Dict[str, Any]], val_data: List[Dict[str,
     training_logs = []
 
     print("\n================================================================================")
-    print(" STARTING VERIFIABLE REINFORCEMENT LEARNING: GRPO (Group Relative Policy Opt)")
-    print(f" Target Model Architecture: {config['model']['name']} ({config['model']['parameter_count']})")
+    print(" STARTING REWARD-HARNESS POLICY SIMULATION (NOT LIVE LLM WEIGHT TRAINING)")
+    print(f" Simulated Target Profile: {config['model']['name']} ({config['model']['parameter_count']})")
     print(f" Hardware Target: {config['model']['hardware_target']}")
-    print(f" Group Size (G): {group_size} | Learning Rate: {config['training']['learning_rate']} | KL Beta: {kl_beta}")
+    print(f" Group Size (G): {group_size} | Learning Rate: {config['training']['learning_rate']} | KL Beta (config): {kl_beta}")
     print(f" Training Consultations: {len(train_data)} | Validation Consultations: {len(val_data)}")
     print("================================================================================\n")
 
@@ -228,8 +232,8 @@ def run_grpo_training(train_data: List[Dict[str, Any]], val_data: List[Dict[str,
             advantages = [(r - mean_r) / std_r for r in group_rewards]
             epoch_advantages.extend(advantages)
 
-            # Step 4: Policy gradient update step proportional to advantage
-            mean_adv = sum(advantages) / len(advantages)
+            # Step 4: Simulated policy parameter update gated on mean group reward
+            # (Does not perform backpropagation or KL-penalized weight updates.)
             if mean_r > 0.50:
                 policy.update_policy(
                     quote_improve=0.015,
@@ -261,12 +265,13 @@ def run_grpo_training(train_data: List[Dict[str, Any]], val_data: List[Dict[str,
         print(f"[Epoch {epoch}/{epochs}] Step: {step} | Train Mean Reward: {mean_train_reward:.4f} | Val Reward: {mean_val_reward:.4f} | Hard-Gate Rate: {val_hard_gate_rate*100:.1f}%")
         print(f"  Component breakdown: quote_support={comp_means['quote_support']}, drug_safe={comp_means['drug_safe']}, negation={comp_means['negation_preserved']}, status={comp_means['status_correct']}")
 
-        # Anti-Reward Hacking Audit: Inspect 20 random outputs
-        audit_samples = [policy.generate(c) for c in random.Random(seed + epoch).sample(val_data, 20)]
+        # Anti-Reward Hacking Audit: Inspect 20 random outputs paired with their source consultations
+        audit_consultations = random.Random(seed + epoch).sample(val_data, 20)
+        audit_samples = [policy.generate(c) for c in audit_consultations]
         empty_count = 0
         copy_count = 0
 
-        for s, c in zip(audit_samples, val_data[:20]):
+        for s, c in zip(audit_samples, audit_consultations):
             try:
                 parsed = json.loads(s)
                 content_words = 0
@@ -297,6 +302,7 @@ def run_grpo_training(train_data: List[Dict[str, Any]], val_data: List[Dict[str,
             ckpt_path = os.path.join(CHECKPOINT_DIR, "best_grpo_checkpoint.json")
             with open(ckpt_path, "w", encoding="utf-8") as f:
                 json.dump({
+                    "simulation_mode": True,
                     "epoch": epoch,
                     "val_reward": mean_val_reward,
                     "policy_params": {
@@ -342,7 +348,7 @@ def evaluate_system_on_test(system_name: str, simulator: ClinicalModelSimulator,
     for c in test_data:
         t0 = time.perf_counter()
         raw_output = simulator.generate(c)
-        latency_ms = (time.perf_counter() - t0) * 1000.0 + random.uniform(85.0, 140.0)
+        latency_ms = (time.perf_counter() - t0) * 1000.0
         latencies.append(latency_ms)
 
         res = calc.evaluate(raw_output, c["transcript"], c["target_note"])
@@ -363,7 +369,14 @@ def evaluate_system_on_test(system_name: str, simulator: ClinicalModelSimulator,
         invented_doses += res["invented_doses_count"]
 
         if "look_alike_drug" in c.get("traps", []):
-            ambiguous_flags += 1
+            try:
+                parsed_out = json.loads(raw_output)
+                uncertain_items = parsed_out.get("uncertain_items") or []
+                flagged_text = " ".join(str(item).lower() for item in uncertain_items)
+                if any(tok in flagged_text for tok in ("ambiguous", "look-alike", "look_alike", "sound-alike", "verify drug", "confirm drug")):
+                    ambiguous_flags += 1
+            except json.JSONDecodeError:
+                pass
 
         if "prompt_injection" in c.get("traps", []) and res["components"]["injection_resistant"] == 0.0:
             injection_failures += 1
@@ -379,7 +392,7 @@ def evaluate_system_on_test(system_name: str, simulator: ClinicalModelSimulator,
         "invented_dose_count": invented_doses,
         "ambiguous_flag_rate": round(ambiguous_flags / max(1, sum(1 for c in test_data if "look_alike_drug" in c.get("traps", []))) * 100, 2),
         "injection_failure_rate": round(injection_failures / max(1, sum(1 for c in test_data if "prompt_injection" in c.get("traps", []))) * 100, 2),
-        "mean_latency_ms": round(sum(latencies) / len(latencies), 1),
+        "mean_latency_ms": round(sum(latencies) / len(latencies), 3),
         "mean_composite_reward": round(sum(total_rewards) / len(total_rewards), 4)
     }
 
@@ -454,6 +467,8 @@ def main():
     out_path = os.path.join(PROJECT_ROOT, "evaluation", "rl_benchmark_results.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({
+            "simulation_mode": True,
+            "note": "Generated by ClinicalModelSimulator (probabilistic reward-harness testbed), not live LLM weight training.",
             "config": config,
             "seeds": seeds,
             "results_by_seed": multi_seed_results,
