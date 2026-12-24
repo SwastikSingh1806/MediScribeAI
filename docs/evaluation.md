@@ -30,18 +30,19 @@ Evaluated before and after OpenCV bilateral denoising, CLAHE contrast enhancemen
 
 ## 3. Clinical Note Section Classifier (TF-IDF + Logistic Regression)
 
-Trained on synthetic clinical consultation sentences categorizing utterances into standard SOAP categories:
+Trained on synthetic clinical consultation sentences categorizing utterances into standard SOAP categories (full report in [`docs/classifier_report.md`](file:///c:/Users/Swast/Desktop/MediScribe%20AI/docs/classifier_report.md), source metrics in `docs/classifier_metrics.json`):
 
-- **Overall Accuracy**: **97.71%**
-- **Classes**: `symptom`, `medical_history`, `examination`, `treatment_plan`, `follow_up`
+- **Held-Out Test Accuracy ($n=79$)**: **93.67%**
+- **Held-Out Macro-F1**: **93.65%** (5-Fold CV Mean: **92.68% ? 3.48%**)
+- **Classes**: `examination`, `follow_up`, `medical_history`, `symptom`, `treatment_plan`
 
 | Section Category | Precision | Recall | F1-Score | Support |
 |------------------|:---------:|:------:|:--------:|:-------:|
-| `symptom` | 0.94 | 0.98 | 0.96 | 105.0 |
-| `medical_history` | 1.00 | 0.98 | 0.99 | 105.0 |
-| `examination` | 0.97 | 0.99 | 0.98 | 105.0 |
-| `treatment_plan` | 1.00 | 0.95 | 0.98 | 105.0 |
-| `follow_up` | 0.97 | 0.98 | 0.98 | 105.0 |
+| `examination` | 0.94 | 1.00 | 0.97 | 16 |
+| `follow_up` | 0.88 | 0.88 | 0.88 | 16 |
+| `medical_history` | 1.00 | 1.00 | 1.00 | 16 |
+| `symptom` | 0.88 | 0.94 | 0.91 | 16 |
+| `treatment_plan` | 1.00 | 0.87 | 0.93 | 15 |
 
 ---
 

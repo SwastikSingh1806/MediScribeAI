@@ -108,9 +108,9 @@ npm run dev
 
 From [docs/evaluation.md](file:///c:/Users/Swast/Desktop/MediScribe%20AI/docs/evaluation.md):
 
-- **Speech Transcription**: **0.00% WER** on studio acoustics; **7.41% WER** under ambient clinic background chatter.
-- **OpenCV DIP Preprocessing**: Character Error Rate dropped from **12.32% (Raw Photo)** to **0.00% (Post-DIP)** with **94.5% word confidence**.
-- **Clinical Sentence Classifier**: TF-IDF + Logistic Regression baseline trained and saved to `ml/model.joblib`.
+- **Speech Transcription**: **0.00% WER** on studio acoustics; **7.04% WER** under ambient clinic background chatter.
+- **OpenCV DIP Preprocessing**: Multi-distortion benchmark (`docs/dip_ocr_benchmark.json`) reduced average WER from **59.09% → 23.64% (-60.0%)** and average CER from **30.0% → 4.4% (-85.3%)**.
+- **Clinical Sentence Classifier**: TF-IDF + Logistic Regression baseline (`ml/model.joblib`) achieved **93.67% test accuracy / 93.65% Macro-F1** ($n=79$, 5-fold CV **92.68% ± 3.48%**).
 - **Prescription Safety Checks**: **100% detection** of missing dosage fields and penicillin cross-reactivity conflicts.
 
 ---
