@@ -12,12 +12,17 @@ logger = logging.getLogger("mediscribe.ensemble.llm")
 
 class LLMExtractor(BaseExtractor):
     """
-    Language Model Extractor behind the ensemble interface.
+    Language Model Extractor adapter behind the ensemble interface.
+
+    NOTE: In offline/benchmark mode, `_simulate_llm_generation()` delegates to the
+    deterministic `ClinicalExtractor` rather than calling a live cloud LLM API.
+    Live multi-provider LLM summarization (Gemini/Groq/OpenAI/Ollama) lives in
+    `app.services.llm_service.LLMService`.
+
     Features:
-    - Passes consultation transcript exclusively as quoted, untrusted text.
-    - Demands strict JSON schema adherence.
+    - Formats consultation transcripts exclusively as quoted, untrusted text.
+    - Maps strict JSON schema payloads into immutable Candidate objects.
     - Performs one automatic retry on invalid JSON before graceful return.
-    - Maps extracted schema objects into immutable Candidate objects.
     """
     def __init__(self, name: str = "llm_extractor", version: str = "1.0.0", weight: float = 1.4):
         super().__init__(name=name, version=version, weight=weight)

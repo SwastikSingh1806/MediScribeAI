@@ -7,7 +7,7 @@ In high-stakes clinical documentation assistance, no single AI or NLP algorithm 
 The MediScribe AI multi-algorithm ensemble layer addresses this by combining four fundamentally diverse extraction paradigms:
 1. **RulesExtractor**: Deterministic regex patterns, NegEx negation scoping (`pre_negations`, `post_negations`, phrase boundary conjunctions), and strict drug table lookup.
 2. **SpacyExtractor**: Clinical EntityRuler pattern engine for tokens, anatomical targets, and clinical entities with token-offset negation detection.
-3. **LLMExtractor**: Instruction-tuned language model with rigid Pydantic JSON schema constraints and transcript-quoted prompt isolation.
+3. **LLMExtractor** *(offline deterministic stub in benchmark)*: Formats transcripts with quoted prompt isolation and maps strict JSON schemas into `Candidate` objects. In `backend/app/ensemble/llm_extractor.py`, `_simulate_llm_generation()` delegates locally to `ClinicalExtractor` (not a live cloud LLM API call) so the ensemble benchmark runs deterministically offline without API keys. Live multi-provider LLM calls live in `app/services/llm_service.py`.
 4. **MLExtractor**: Classical machine learning (TF-IDF vectorizer + Logistic Regression/Naive Bayes) intent classifier and entity tagger.
 
 Extracted `Candidate` outputs are merged through an **Agreement and Calibrated Confidence Combiner**, subjected to Platt-sigmoid confidence calibration, and routed through a **Deterministic Verifier Gate** (verbatim transcript quote validation, drug reference table fuzzy matching with sound-alike candidate listing, missing-dose safety enforcement, and speaker role verification).
