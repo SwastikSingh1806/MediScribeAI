@@ -36,6 +36,40 @@ import time
 ACTIVE_REFRESH_TOKENS: set[str] = set()
 LOGIN_ATTEMPTS: dict[str, dict] = {}
 RATE_LIMIT_BUCKETS: dict[str, list[float]] = {}
+_MAX_IN_MEMORY_KEYS = 1024
+
+
+def _prune_login_attempts(now: Optional[datetime] = None) -> int:
+    """Remove expired lockouts and stale failed-login records to bound memory usage."""
+    now = now or datetime.now(timezone.utc)
+    ttl = timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
+    stale_keys = []
+    for key, record in LOGIN_ATTEMPTS.items():
+        locked_until = record.get("locked_until")
+        last_attempt = record.get("last_attempt")
+        if locked_until and now >= locked_until:
+            stale_keys.append(key)
+        elif not locked_until and last_attempt and (now - last_attempt) >= ttl:
+            stale_keys.append(key)
+    for key in stale_keys:
+        LOGIN_ATTEMPTS.pop(key, None)
+    return len(stale_keys)
+
+
+def _prune_rate_limit_buckets(now: Optional[float] = None, window_seconds: int = 60) -> int:
+    """Remove rate-limit keys whose timestamps have all fallen outside the window."""
+    now = time.time() if now is None else now
+    cutoff = now - window_seconds
+    stale_keys = []
+    for key, timestamps in RATE_LIMIT_BUCKETS.items():
+        active = [t for t in timestamps if t > cutoff]
+        if active:
+            RATE_LIMIT_BUCKETS[key] = active
+        else:
+            stale_keys.append(key)
+    for key in stale_keys:
+        RATE_LIMIT_BUCKETS.pop(key, None)
+    return len(stale_keys)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -115,10 +149,14 @@ def check_account_lockout(email: str):
 
 
 def record_failed_login(email: str):
-    record = LOGIN_ATTEMPTS.setdefault(email, {"failed_count": 0, "locked_until": None})
+    now = datetime.now(timezone.utc)
+    if len(LOGIN_ATTEMPTS) >= _MAX_IN_MEMORY_KEYS:
+        _prune_login_attempts(now)
+    record = LOGIN_ATTEMPTS.setdefault(email, {"failed_count": 0, "locked_until": None, "last_attempt": now})
     record["failed_count"] += 1
+    record["last_attempt"] = now
     if record["failed_count"] >= settings.MAX_FAILED_LOGIN_ATTEMPTS:
-        record["locked_until"] = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
+        record["locked_until"] = now + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
 
 
 def record_successful_login(email: str):
@@ -127,6 +165,8 @@ def record_successful_login(email: str):
 
 def check_rate_limit(key: str, max_requests: int = 20, window_seconds: int = 60):
     now = time.time()
+    if len(RATE_LIMIT_BUCKETS) >= _MAX_IN_MEMORY_KEYS:
+        _prune_rate_limit_buckets(now, window_seconds)
     timestamps = RATE_LIMIT_BUCKETS.setdefault(key, [])
     # Remove timestamps older than window
     cutoff = now - window_seconds

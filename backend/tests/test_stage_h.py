@@ -230,3 +230,43 @@ def test_production_config_rejects_default_secrets_and_debug():
     # Default DB password rejected
     with pytest.raises(ValidationError):
         Settings(**{**valid_prod, "DATABASE_URL": "postgresql://visionscribe:visionscribe_secret@localhost:5432/db"})
+
+
+def test_in_memory_security_caches_prune_expired_keys():
+    """Expired lockouts, stale login attempts, and old rate-limit buckets are evicted."""
+    from app.core.security import (
+        LOGIN_ATTEMPTS,
+        RATE_LIMIT_BUCKETS,
+        _prune_login_attempts,
+        _prune_rate_limit_buckets,
+    )
+
+    now_dt = datetime.now(timezone.utc)
+    LOGIN_ATTEMPTS["expired_lock@example.com"] = {
+        "failed_count": 5,
+        "locked_until": now_dt - timedelta(minutes=1),
+        "last_attempt": now_dt - timedelta(minutes=20),
+    }
+    LOGIN_ATTEMPTS["stale_fail@example.com"] = {
+        "failed_count": 1,
+        "locked_until": None,
+        "last_attempt": now_dt - timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES + 1),
+    }
+    LOGIN_ATTEMPTS["active_lock@example.com"] = {
+        "failed_count": 5,
+        "locked_until": now_dt + timedelta(minutes=10),
+        "last_attempt": now_dt,
+    }
+    _prune_login_attempts(now_dt)
+    assert "expired_lock@example.com" not in LOGIN_ATTEMPTS
+    assert "stale_fail@example.com" not in LOGIN_ATTEMPTS
+    assert "active_lock@example.com" in LOGIN_ATTEMPTS
+    LOGIN_ATTEMPTS.pop("active_lock@example.com", None)
+
+    now_ts = time.time()
+    RATE_LIMIT_BUCKETS["stale_ip"] = [now_ts - 120.0]
+    RATE_LIMIT_BUCKETS["active_ip"] = [now_ts - 120.0, now_ts - 5.0]
+    _prune_rate_limit_buckets(now_ts, window_seconds=60)
+    assert "stale_ip" not in RATE_LIMIT_BUCKETS
+    assert RATE_LIMIT_BUCKETS["active_ip"] == [now_ts - 5.0]
+    RATE_LIMIT_BUCKETS.pop("active_ip", None)
