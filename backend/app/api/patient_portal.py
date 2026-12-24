@@ -14,9 +14,15 @@ from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
-from jose import jwt
+from jose import JWTError, jwt
 
 from app.core.config import settings
+from app.core.security import (
+    oauth2_scheme,
+    check_rate_limit,
+    record_audit,
+    require_role,
+)
 from app.db.session import get_db
 from app.db.models import (
     User,
@@ -29,7 +35,6 @@ from app.db.models import (
     Appointment,
     AuditLog,
 )
-from app.api.auth import get_current_user, create_access_token
 
 router = APIRouter(prefix="/patient-portal", tags=["Patient Portal"])
 
@@ -39,8 +44,8 @@ router = APIRouter(prefix="/patient-portal", tags=["Patient Portal"])
 # -------------------------------------------------------------
 
 class PatientMRNLoginRequest(BaseModel):
-    mrn: str = Field(..., description="Patient Medical Record Number (e.g., MRN-1001)")
-    date_of_birth: Optional[str] = Field(None, description="Optional YYYY-MM-DD birth date for verification")
+    mrn: str = Field(..., min_length=1, description="Patient Medical Record Number (e.g., MRN-1001)")
+    date_of_birth: str = Field(..., description="YYYY-MM-DD birth date for verification")
 
 
 class PatientInfoSummary(BaseModel):
@@ -126,37 +131,103 @@ class DoctorOption(BaseModel):
 # Endpoints
 # -------------------------------------------------------------
 
+def _create_patient_access_token(data: Dict[str, Any], expires_delta: timedelta) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + expires_delta
+    to_encode.update({"exp": expire, "type": "patient_access"})
+    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def require_portal_actor(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db)
+) -> Dict[str, Any]:
+    """
+    Requires a valid Bearer JWT from either:
+    - a patient portal session (type='patient_access', role='patient'), OR
+    - an active staff session (type='access', role in ['doctor', 'admin']).
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    except JWTError:
+        raise credentials_exception
+
+    token_type = payload.get("type")
+    role = payload.get("role")
+
+    if token_type == "patient_access" and role == "patient":
+        patient_id_str = payload.get("patient_id")
+        if not patient_id_str:
+            raise credentials_exception
+        try:
+            patient_uuid = uuid.UUID(patient_id_str)
+        except ValueError:
+            raise credentials_exception
+        patient = db.query(Patient).filter(Patient.id == patient_uuid).first()
+        if not patient:
+            raise credentials_exception
+        return {"role": "patient", "patient_id": patient.id, "patient_mrn": patient.mrn, "user": None}
+
+    if token_type == "access" and role in ("doctor", "admin"):
+        user_id_str = payload.get("sub")
+        if not user_id_str:
+            raise credentials_exception
+        try:
+            user_uuid = uuid.UUID(user_id_str)
+        except ValueError:
+            raise credentials_exception
+        user = db.query(User).filter(User.id == user_uuid, User.is_active == True).first()
+        if not user or user.role not in ("doctor", "admin"):
+            raise credentials_exception
+        return {"role": user.role, "patient_id": None, "patient_mrn": None, "user": user}
+
+    raise credentials_exception
+
+
 @router.post("/auth/login-mrn", response_model=PatientLoginResponse)
 def patient_login_with_mrn(
     payload: PatientMRNLoginRequest,
+    request: Request,
     db: Session = Depends(get_db),
-    request: Request = None
 ):
     """
-    Authenticates a patient using their Hospital MRN and optional Date of Birth.
-    Issues a scoped JWT token for the Patient Portal.
+    Authenticates a patient using their Hospital MRN and Date of Birth.
+    Issues a scoped JWT token (type='patient_access') for the Patient Portal.
     """
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"portal_login:{ip}", max_requests=10, window_seconds=60)
+
     clean_mrn = payload.mrn.strip()
-    patient = db.query(Patient).filter(Patient.mrn.ilike(clean_mrn)).first()
-    if not patient:
+    try:
+        req_dob = date.fromisoformat(payload.date_of_birth.strip())
+    except ValueError:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Patient with MRN '{clean_mrn}' not found on record."
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid date_of_birth format. Expected YYYY-MM-DD."
         )
 
-    # If DOB provided, verify match
-    if payload.date_of_birth:
-        try:
-            req_dob = date.fromisoformat(payload.date_of_birth.strip())
-            if patient.date_of_birth != req_dob:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Date of birth does not match hospital record."
-                )
-        except ValueError:
-            pass
+    patient = db.query(Patient).filter(Patient.mrn.ilike(clean_mrn)).first()
+    if not patient or patient.date_of_birth != req_dob:
+        record_audit(
+            db=db,
+            user=None,
+            action="PORTAL_LOGIN_FAILED",
+            resource_type="PATIENT",
+            resource_id=clean_mrn,
+            request=request,
+            details={"reason": "Invalid MRN or date of birth"}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid MRN or date of birth."
+        )
 
-    # Create scoped patient token valid for 24 hours
+    # Create scoped patient token valid for 24 hours (cannot be used on staff endpoints)
     token_data = {
         "sub": str(patient.id),
         "role": "patient",
@@ -164,7 +235,17 @@ def patient_login_with_mrn(
         "mrn": patient.mrn,
         "full_name": f"{patient.first_name} {patient.last_name}"
     }
-    access_token = create_access_token(token_data, expires_delta=timedelta(hours=24))
+    access_token = _create_patient_access_token(token_data, expires_delta=timedelta(hours=24))
+
+    record_audit(
+        db=db,
+        user=None,
+        action="PORTAL_LOGIN_SUCCESS",
+        resource_type="PATIENT",
+        resource_id=str(patient.id),
+        request=request,
+        details={"patient_mrn": patient.mrn}
+    )
 
     return PatientLoginResponse(
         access_token=access_token,
@@ -185,6 +266,7 @@ def patient_login_with_mrn(
 
 @router.get("/doctors", response_model=List[DoctorOption])
 def get_available_doctors(
+    actor: Dict[str, Any] = Depends(require_portal_actor),
     db: Session = Depends(get_db)
 ):
     """Returns list of active attending physicians available for appointment booking."""
@@ -202,10 +284,14 @@ def get_available_doctors(
 
 @router.get("/patients-list", response_model=List[PatientInfoSummary])
 def get_portal_patient_directory(
+    current_user: User = Depends(require_role(["doctor", "admin"])),
     db: Session = Depends(get_db)
 ):
-    """Quick lookup directory of registered patients for fast switcher in demo/portal testing."""
-    patients = db.query(Patient).order_by(Patient.last_name.asc()).limit(50).all()
+    """Returns registered patients visible to the authenticated doctor (assigned only) or admin."""
+    query = db.query(Patient)
+    if current_user.role == "doctor":
+        query = query.filter(Patient.assigned_doctor_id == current_user.id)
+    patients = query.order_by(Patient.last_name.asc()).limit(50).all()
     return [
         PatientInfoSummary(
             id=p.id,
@@ -222,22 +308,11 @@ def get_portal_patient_directory(
     ]
 
 
-def get_optional_portal_user(request: Request) -> Optional[Dict[str, Any]]:
-    auth_header = request.headers.get("authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return None
-    token = auth_header.split(" ")[1]
-    try:
-        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-        return payload
-    except Exception:
-        return None
-
-
 @router.get("/records", response_model=PatientPortalRecordsResponse)
 def get_patient_health_records(
     request: Request,
-    patient_id: Optional[uuid.UUID] = Query(None, description="Patient ID to query"),
+    patient_id: Optional[uuid.UUID] = Query(None, description="Patient ID to query (required for doctor/admin)"),
+    actor: Dict[str, Any] = Depends(require_portal_actor),
     db: Session = Depends(get_db)
 ):
     """
@@ -246,31 +321,51 @@ def get_patient_health_records(
     - ONLY approved prescriptions.
     - Lab test reports and biomarker findings.
     - Past and upcoming scheduled appointments.
-    Strict Patient Isolation: Non-doctors cannot query records for another patient.
+    Strict Isolation: Patients can only read their own records; doctors only their assigned patients.
     """
-    user_payload = get_optional_portal_user(request)
-    target_id: Optional[uuid.UUID] = None
-
-    if user_payload:
-        role = user_payload.get("role")
-        if role == "patient":
-            # Strict Patient Isolation: Patient can ONLY see their own records
-            target_id = uuid.UUID(user_payload.get("patient_id"))
-        elif role in ("doctor", "admin"):
-            target_id = patient_id
+    role = actor["role"]
+    if role == "patient":
+        if patient_id is not None and patient_id != actor["patient_id"]:
+            record_audit(
+                db=db,
+                user=None,
+                action="PORTAL_ACCESS_DENIED",
+                resource_type="PATIENT",
+                resource_id=str(patient_id),
+                request=request,
+                details={"reason": "Patient attempted cross-patient access", "actor_mrn": actor["patient_mrn"]}
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: Patients can only view their own records."
+            )
+        target_id = actor["patient_id"]
     else:
+        if patient_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Query parameter 'patient_id' is required for doctor and admin requests."
+            )
         target_id = patient_id
-
-    if not target_id:
-        # Default to first patient if none specified in demo
-        first_patient = db.query(Patient).first()
-        if not first_patient:
-            raise HTTPException(status_code=404, detail="No patients registered.")
-        target_id = first_patient.id
 
     patient = db.query(Patient).filter(Patient.id == target_id).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found.")
+
+    if role == "doctor" and patient.assigned_doctor_id != actor["user"].id:
+        record_audit(
+            db=db,
+            user=actor["user"],
+            action="PORTAL_ACCESS_DENIED",
+            resource_type="PATIENT",
+            resource_id=str(patient.id),
+            request=request,
+            details={"reason": "Doctor not assigned to patient"}
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not the assigned physician for this patient."
+        )
 
     # 1. Fetch Approved Clinical Notes (Strict Clinical Rule: Unapproved AI drafts are hidden)
     notes_query = (
@@ -409,18 +504,32 @@ def get_patient_health_records(
 @router.post("/appointments", response_model=AppointmentResponse)
 def book_patient_appointment(
     payload: BookAppointmentRequest,
+    request: Request,
+    actor: Dict[str, Any] = Depends(require_portal_actor),
     db: Session = Depends(get_db),
-    request: Request = None
 ):
     """
     Schedules an appointment between a patient and an attending physician.
-    Validates physician credentials and records an audit trail.
+    Requires authenticated patient (self only), assigned doctor, or admin.
     """
+    role = actor["role"]
+    if role == "patient" and payload.patient_id != actor["patient_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Patients can only book appointments for themselves."
+        )
+
     patient = db.query(Patient).filter(Patient.id == payload.patient_id).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found.")
 
-    doctor = db.query(User).filter(User.id == payload.doctor_id, User.role == "doctor").first()
+    if role == "doctor" and patient.assigned_doctor_id != actor["user"].id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: You are not the assigned physician for this patient."
+        )
+
+    doctor = db.query(User).filter(User.id == payload.doctor_id, User.role == "doctor", User.is_active == True).first()
     if not doctor:
         raise HTTPException(status_code=404, detail="Selected doctor not found or inactive.")
 
@@ -447,22 +556,22 @@ def book_patient_appointment(
     db.commit()
     db.refresh(appointment)
 
-    # Record audit log
-    audit_log = AuditLog(
-        id=uuid.uuid4(),
-        user_id=doctor.id,
+    # Record audit log attributed to the actual caller
+    record_audit(
+        db=db,
+        user=actor["user"],
         action="BOOK_PATIENT_APPOINTMENT",
         resource_type="APPOINTMENT",
         resource_id=str(appointment.id),
-        details_json={
+        request=request,
+        details={
+            "actor_role": role,
             "patient_mrn": patient.mrn,
             "doctor_id": str(doctor.id),
             "scheduled_for": scheduled_utc.isoformat(),
             "visit_type": payload.visit_type
         }
     )
-    db.add(audit_log)
-    db.commit()
 
     return AppointmentResponse(
         id=appointment.id,
@@ -481,16 +590,44 @@ def book_patient_appointment(
 @router.patch("/appointments/{appointment_id}/cancel", response_model=AppointmentResponse)
 def cancel_appointment(
     appointment_id: uuid.UUID,
+    request: Request,
+    actor: Dict[str, Any] = Depends(require_portal_actor),
     db: Session = Depends(get_db)
 ):
-    """Cancels a scheduled patient appointment."""
+    """Cancels a scheduled patient appointment. Authorized for the patient, assigned doctor, or admin."""
     appointment = db.query(Appointment).filter(Appointment.id == appointment_id).first()
     if not appointment:
         raise HTTPException(status_code=404, detail="Appointment not found.")
 
+    role = actor["role"]
+    if role == "patient" and appointment.patient_id != actor["patient_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Patients can only cancel their own appointments."
+        )
+    if role == "doctor":
+        patient = db.query(Patient).filter(Patient.id == appointment.patient_id).first()
+        is_appt_doctor = appointment.doctor_id == actor["user"].id
+        is_assigned_doctor = patient is not None and patient.assigned_doctor_id == actor["user"].id
+        if not (is_appt_doctor or is_assigned_doctor):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You are not authorized to cancel this appointment."
+            )
+
     appointment.status = "cancelled"
     db.commit()
     db.refresh(appointment)
+
+    record_audit(
+        db=db,
+        user=actor["user"],
+        action="CANCEL_PATIENT_APPOINTMENT",
+        resource_type="APPOINTMENT",
+        resource_id=str(appointment.id),
+        request=request,
+        details={"actor_role": role, "patient_id": str(appointment.patient_id)}
+    )
 
     doctor = db.query(User).filter(User.id == appointment.doctor_id).first()
     if doctor:
