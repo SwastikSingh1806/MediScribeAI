@@ -169,7 +169,7 @@ def get_current_user(
     )
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-        if payload.get("type") == "refresh":
+        if payload.get("type") != "access":
             raise credentials_exception
         user_id_str: str = payload.get("sub")
         if user_id_str is None:

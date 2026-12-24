@@ -168,3 +168,25 @@ def test_stage_h_observability_middleware_and_admin_view():
     assert "status_2xx" in data
     assert "error_rate_percentage" in data
     assert data["total_requests"] > 0
+
+
+def test_get_current_user_requires_access_token_type():
+    """Only JWTs with type='access' are accepted by staff authentication."""
+    admin_login = client.post("/api/v1/auth/login", json={
+        "email": "admin@mediscribe.local",
+        "password": "Admin123!"
+    })
+    assert admin_login.status_code == 200
+    user_id = admin_login.json()["user"]["id"]
+
+    for bad_type in ("refresh", "patient_access", None):
+        payload = {
+            "sub": user_id,
+            "role": "admin",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+        }
+        if bad_type is not None:
+            payload["type"] = bad_type
+        token = jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+        res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert res.status_code == 401, f"Expected 401 for token type={bad_type!r}"
