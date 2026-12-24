@@ -132,7 +132,9 @@ class LLMService:
         provider: Optional[str] = None,
         model: Optional[str] = None
     ) -> Tuple[str, str]:
-        prov = (provider or self.default_provider or "openai").lower().strip()
+        requested_prov = (provider or self.default_provider or "openai").lower().strip()
+        default_prov = (getattr(settings, "LLM_PROVIDER", None) or self.default_provider or "openai").lower().strip()
+        prov = requested_prov
         # If requested provider is not configured, check for available configured provider
         if not self.is_provider_configured(prov) and prov not in ("mock", "ollama"):
             # Check if any other key is available
@@ -163,7 +165,15 @@ class LLMService:
                     logger.warning("All cloud LLM circuit breakers are OPEN. Failing over immediately to 'mock'.")
                     prov = "mock"
 
-        mod = model or getattr(settings, "LLM_MODEL", None) or DEFAULT_MODELS.get(prov, "gpt-4o-mini")
+        # Only apply caller's model or settings.LLM_MODEL when staying on the intended provider
+        if prov != requested_prov:
+            mod = DEFAULT_MODELS.get(prov, "gpt-4o-mini")
+        elif model:
+            mod = model
+        elif prov == default_prov and getattr(settings, "LLM_MODEL", None):
+            mod = settings.LLM_MODEL
+        else:
+            mod = DEFAULT_MODELS.get(prov, "gpt-4o-mini")
         return prov, mod
 
     def _format_dialogue(self, segments: List[Dict[str, Any]]) -> str:

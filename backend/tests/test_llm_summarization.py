@@ -212,3 +212,49 @@ def test_summarize_encounter_endpoint_flow(client, doctor_token, sample_segments
         db.query(Encounter).filter(Encounter.id == uuid.UUID(enc_id)).delete()
         db.commit()
         db.close()
+
+
+def test_resolve_provider_and_model_uses_target_default_on_failover():
+    from app.services.llm_service import DEFAULT_MODELS
+
+    service = LLMService()
+    open_breaker = MagicMock()
+    open_breaker.can_attempt.return_value = False
+    healthy_breaker = MagicMock()
+    healthy_breaker.can_attempt.return_value = True
+
+    with patch.object(settings, "LLM_PROVIDER", "openai"), \
+         patch.object(settings, "LLM_MODEL", "gpt-4o-mini"):
+        # Unconfigured primary auto-selects configured failover with failover's default model
+        with patch.object(LLMService, "is_provider_configured", side_effect=lambda p: p == "groq"), \
+             patch("app.services.circuit_breaker.get_circuit_breaker", return_value=healthy_breaker):
+            prov, mod = service._resolve_provider_and_model(provider="openai", model="gpt-4o")
+            assert prov == "groq"
+            assert mod == DEFAULT_MODELS["groq"]
+
+        # Open circuit breaker fails over to healthy provider's default model
+        with patch.object(LLMService, "is_provider_configured", side_effect=lambda p: p in ("openai", "gemini")), \
+             patch("app.services.circuit_breaker.get_circuit_breaker", side_effect=lambda p: open_breaker if p == "openai" else healthy_breaker):
+            prov, mod = service._resolve_provider_and_model(provider="openai", model="gpt-4o")
+            assert prov == "gemini"
+            assert mod == DEFAULT_MODELS["gemini"]
+
+        # Explicit non-default provider without model uses its own default, not settings.LLM_MODEL
+        with patch.object(LLMService, "is_provider_configured", side_effect=lambda p: p == "groq"), \
+             patch("app.services.circuit_breaker.get_circuit_breaker", return_value=healthy_breaker):
+            prov, mod = service._resolve_provider_and_model(provider="groq")
+            assert prov == "groq"
+            assert mod == DEFAULT_MODELS["groq"]
+
+        # Default provider without explicit model still respects settings.LLM_MODEL
+        with patch.object(LLMService, "is_provider_configured", side_effect=lambda p: p == "openai"), \
+             patch("app.services.circuit_breaker.get_circuit_breaker", return_value=healthy_breaker):
+            prov, mod = service._resolve_provider_and_model(provider="openai")
+            assert prov == "openai"
+            assert mod == "gpt-4o-mini"
+
+        # No configured cloud provider falls back to mock with mock model
+        with patch.object(LLMService, "is_provider_configured", side_effect=lambda p: p == "mock"):
+            prov, mod = service._resolve_provider_and_model(provider="openai", model="gpt-4o")
+            assert prov == "mock"
+            assert mod == DEFAULT_MODELS["mock"]
