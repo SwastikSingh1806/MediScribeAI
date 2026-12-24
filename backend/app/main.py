@@ -24,11 +24,14 @@ from app.api.patient_portal import router as patient_portal_router
 
 from contextlib import asynccontextmanager
 
-# Ensure tables are mapped
-Base.metadata.create_all(bind=engine)
+_AUTO_CREATE_SCHEMA_ENVS = ("development", "dev", "local", "test", "testing")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if (settings.ENVIRONMENT or "development").lower().strip() in _AUTO_CREATE_SCHEMA_ENVS:
+        # In production, schema changes are managed exclusively via Alembic migrations.
+        Base.metadata.create_all(bind=engine)
     from app.services.storage_cleaner import StorageCleanerService
     clean_stats = StorageCleanerService.clean_expired_chunks(max_age_hours=2.0)
     logger.info(f"Storage startup maintenance: cleaned {clean_stats['cleaned_directories']} orphaned chunk directories.")
