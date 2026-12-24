@@ -201,14 +201,18 @@ def test_stage_g_follow_up_reminders_creation(client, doctor_token):
     finally:
         db.close()
 
-    res = client.post(f"/api/v1/encounters/{encounter_id}/follow-up-reminders", headers=headers)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["reminders_created"] >= 1
-    rem = data["reminders"][0]
-    assert "2 weeks" in rem["timeframe"]
-    assert rem["status"] == "scheduled"
-    assert "due_date" in rem
+    try:
+        res = client.post(f"/api/v1/encounters/{encounter_id}/follow-up-reminders", headers=headers)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["reminders_created"] >= 1
+        rem = data["reminders"][0]
+        assert "2 weeks" in rem["timeframe"]
+        assert rem["status"] == "scheduled"
+        assert "due_date" in rem
+    finally:
+        client.delete(f"/api/v1/encounters/{encounter_id}", headers=headers)
+
 
 
 def test_stage_g_dashboard_insights(client, doctor_token):

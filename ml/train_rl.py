@@ -13,7 +13,7 @@ import time
 import math
 import random
 import difflib
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Dict, Any, List, Tuple
 
 # Add backend to sys.path so app.rewards can be imported directly
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -433,10 +433,10 @@ def main():
     print(f"{'System':<30} | {'JSON Valid':<12} | {'Quote Supp':<12} | {'Unsupp Claim':<12} | {'Fact Cov':<10} | {'Neg Error':<10} | {'Invent Dose':<12} | {'Reward':<10}")
     print("-" * 115)
 
-    final_payload = {}
+    final_payload: Dict[str, Any] = {}
     for sys_name in systems:
         runs = multi_seed_results[sys_name]
-        agg = {"system": sys_name}
+        agg: Dict[str, Any] = {"system": sys_name}
         for k in metrics_keys:
             vals = [r[k] for r in runs]
             mean_v = sum(vals) / len(vals)

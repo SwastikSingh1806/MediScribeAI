@@ -40,6 +40,10 @@ class PrescriptionApprovalRequest(BaseModel):
     acknowledgment_reason: Optional[str] = None
 
 
+class CheckDDIRequest(BaseModel):
+    medicines: List[str]
+
+
 class PrescriptionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -58,3 +62,4 @@ class PrescriptionResponse(BaseModel):
     blocking_warnings: Optional[List[str]] = []
     non_blocking_warnings: Optional[List[str]] = []
     has_blocking_warnings: bool = False
+    interactions: Optional[List[dict]] = []

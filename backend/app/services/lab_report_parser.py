@@ -1,5 +1,5 @@
 import re
-from typing import List, Dict, Any, Optional
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -11,14 +11,17 @@ class LabTestItem(BaseModel):
     reference_low: Optional[float] = None
     reference_high: Optional[float] = None
     is_out_of_range: bool
-    flag: str  # "NORMAL" | "HIGH" | "LOW"
+    flag: str  # "NORMAL" | "HIGH" | "LOW" | "PANIC_HIGH" | "PANIC_LOW"
     clinical_note: Optional[str] = None
+    is_critical_panic: bool = False
+    panic_warning: Optional[str] = None
 
 
 class ParsedLabReport(BaseModel):
     tests: List[LabTestItem]
     total_tests: int
     out_of_range_count: int
+    critical_panic_count: int = 0
     patient_mrn: Optional[str] = None
     report_date: Optional[str] = None
     is_verified: bool = False
@@ -31,7 +34,7 @@ class LabReportParserService:
     """
     Parser for clinical laboratory reports.
     Extracts test name, numeric value, unit, and reference range into structured fields.
-    Automatically flags out-of-range clinical values.
+    Automatically flags out-of-range clinical values and life-threatening critical panic values.
     """
 
     KNOWN_REFERENCE_RANGES = {
@@ -43,6 +46,7 @@ class LabReportParserService:
         "fasting blood sugar": {"name": "Fasting Blood Glucose", "unit": "mg/dL", "low": 70.0, "high": 99.0},
         "glucose": {"name": "Fasting Blood Glucose", "unit": "mg/dL", "low": 70.0, "high": 99.0},
         "creatinine": {"name": "Serum Creatinine", "unit": "mg/dL", "low": 0.6, "high": 1.2},
+        "potassium": {"name": "Serum Potassium", "unit": "mEq/L", "low": 3.5, "high": 5.0},
         "bun": {"name": "Blood Urea Nitrogen (BUN)", "unit": "mg/dL", "low": 7.0, "high": 20.0},
         "uric acid": {"name": "Uric Acid", "unit": "mg/dL", "low": 3.5, "high": 7.2},
         "tsh": {"name": "Thyroid Stimulating Hormone (TSH)", "unit": "mIU/L", "low": 0.4, "high": 4.0},
@@ -51,6 +55,20 @@ class LabReportParserService:
         "triglycerides": {"name": "Triglycerides", "unit": "mg/dL", "low": 50.0, "high": 150.0},
         "hdl": {"name": "HDL Cholesterol", "unit": "mg/dL", "low": 40.0, "high": 60.0},
         "ldl": {"name": "LDL Cholesterol", "unit": "mg/dL", "low": 50.0, "high": 100.0},
+        "troponin": {"name": "Cardiac Troponin I", "unit": "ng/mL", "low": 0.0, "high": 0.04},
+    }
+
+    CRITICAL_PANIC_THRESHOLDS = {
+        "potassium": {"low": 2.8, "high": 6.2, "unit": "mEq/L", "warning": "CRITICAL PANIC: Severe Potassium Derangement. High risk of fatal cardiac arrhythmia or asystole!"},
+        "troponin": {"high": 0.04, "unit": "ng/mL", "warning": "CRITICAL PANIC: Elevated Troponin. Acute Myocardial Infarction / Coronary Syndrome alert!"},
+        "platelets": {"low": 20.0, "high": 1000.0, "unit": "x10^3/uL", "warning": "CRITICAL PANIC: Severe Thrombocytopenia (<20k). Spontaneous hemorrhage risk!"},
+        "wbc": {"low": 2.0, "high": 30.0, "unit": "x10^3/uL", "warning": "CRITICAL PANIC: Severe Neutropenia or Leukemoid Reaction. Sepsis protocol required!"},
+        "glucose": {"low": 50.0, "high": 400.0, "unit": "mg/dL", "warning": "CRITICAL PANIC: Extreme Glucose Derangement. Coma or DKA/HHS emergency!"},
+        "fasting blood sugar": {"low": 50.0, "high": 400.0, "unit": "mg/dL", "warning": "CRITICAL PANIC: Extreme Glucose Derangement. Coma or DKA/HHS emergency!"},
+        "hemoglobin": {"low": 7.0, "high": 20.0, "unit": "g/dL", "warning": "CRITICAL PANIC: Critical Anemia (Hb < 7.0). Immediate blood transfusion threshold!"},
+        "hb": {"low": 7.0, "high": 20.0, "unit": "g/dL", "warning": "CRITICAL PANIC: Critical Anemia (Hb < 7.0). Immediate blood transfusion threshold!"},
+        "creatinine": {"high": 4.0, "unit": "mg/dL", "warning": "CRITICAL PANIC: Severe Acute Kidney Injury (Cr > 4.0). Uremic crisis / emergency dialysis risk!"},
+        "hba1c": {"high": 12.0, "unit": "%", "warning": "CRITICAL ALERT: Profound Chronic Hyperglycemia (HbA1c > 12%). Severe vascular risk!"}
     }
 
     @classmethod
@@ -125,6 +143,31 @@ class LabReportParserService:
 
                 ref_range_str = f"{ref_low} - {ref_high} {final_unit}" if ref_low and ref_high else "Not specified"
 
+                # Check for Critical Panic Values
+                panic_entry = None
+                for pk, pv in cls.CRITICAL_PANIC_THRESHOLDS.items():
+                    if pk in lookup_key or lookup_key in pk:
+                        panic_entry = pv
+                        break
+
+                is_panic = False
+                panic_warn = None
+                if panic_entry:
+                    p_high = panic_entry.get("high")
+                    p_low = panic_entry.get("low")
+                    if p_high is not None and num_val >= p_high:
+                        is_panic = True
+                        flag = "PANIC_HIGH"
+                        is_out = True
+                        panic_warn = panic_entry["warning"]
+                        note = f"CRITICAL PANIC: {num_val} >= {p_high} {final_unit}. {panic_warn}"
+                    elif p_low is not None and num_val <= p_low:
+                        is_panic = True
+                        flag = "PANIC_LOW"
+                        is_out = True
+                        panic_warn = panic_entry["warning"]
+                        note = f"CRITICAL PANIC: {num_val} <= {p_low} {final_unit}. {panic_warn}"
+
                 tests.append(
                     LabTestItem(
                         test_name=canonical_name,
@@ -135,16 +178,20 @@ class LabReportParserService:
                         reference_high=ref_high,
                         is_out_of_range=is_out,
                         flag=flag,
-                        clinical_note=note
+                        clinical_note=note,
+                        is_critical_panic=is_panic,
+                        panic_warning=panic_warn
                     )
                 )
 
         out_count = sum(1 for t in tests if t.is_out_of_range)
+        panic_count = sum(1 for t in tests if t.is_critical_panic)
 
         return ParsedLabReport(
             tests=tests,
             total_tests=len(tests),
             out_of_range_count=out_count,
+            critical_panic_count=panic_count,
             patient_mrn=patient_mrn,
             report_date=report_date,
             is_verified=False,

@@ -1,50 +1,80 @@
 sentence,label
-History of non-alcoholic fatty liver disease noted on abdominal ultrasound.,medical_history
-Initiate Omeprazole 20mg orally once daily thirty minutes before morning breakfast.,treatment_plan
-Schedule follow-up appointment in eight weeks to reassess mood symptoms and medication tolerance.,follow_up
-Heart sounds demonstrate crisp S1 and S2 without gallop or third heart sound.,examination
-No costovertebral angle tenderness elicited on gentle percussion bilaterally.,examination
-Schedule repeat DXA bone density scan in two years to monitor osteopenia progression.,follow_up
-Constant dull aching pain in the right lower quadrant of abdomen.,symptom
-Patient feels unsteady on feet with a sensation of room spinning.,symptom
-Return to clinic in two months for repeat serum TSH to assess levothyroxine dosage adequacy.,follow_up
-Oral cavity inspection reveals healthy gingiva without mucosal ulcerations.,examination
-Prescribe Amoxicillin 500mg orally three times daily for seven days.,treatment_plan
-Initiate vitamin D3 supplementation at 2000 international units daily with meals.,treatment_plan
-Patient complains of aching stiffness in the neck and upper shoulders.,symptom
-Patient complains of painful red bump on the upper right eyelid.,symptom
-"Deep tendon reflexes are 2 plus and symmetrical at the biceps, patella, and Achilles.",examination
-Schedule routine dental checkup and periodontal evaluation within three months.,follow_up
-Oxygen saturation is 98 percent on ambient room air at rest.,examination
-Difficulty falling asleep and waking up frequently throughout the night.,symptom
-Schedule follow-up in six months for chronic disease surveillance and prescription renewals.,follow_up
-Follow up with gastroenterology clinic if reflux symptoms persist despite double-dose PPI.,follow_up
-Advised elevating bilateral lower extremities above heart level when resting in armchair.,treatment_plan
-Call our department if pain is not adequately controlled with the prescribed analgesics.,follow_up
-"Heart regular rate and rhythm with normal S1 and S2, no murmurs or rubs.",examination
-Known history of paroxysmal atrial fibrillation on oral anticoagulation.,medical_history
-History of essential hypertension diagnosed eight years ago.,medical_history
-Throat feels scratchy and painful when swallowing warm liquids.,symptom
+"Bilateral radial, posterior tibial, and dorsalis pedis pulses are palpable, synchronous, and equal bilaterally.",examination
+Call the advice nurse if fasting morning glucose readings consistently exceed 180 mg/dL.,follow_up
 Neck is supple with negative Kernig and Brudzinski signs.,examination
-"Abdominal palpation reveals no hepatomegaly, splenomegaly, or palpable masses.",examination
+"Inspection of oral cavity shows normal dental hygiene, non-bleeding gingiva, and moist buccal mucosa.",examination
+Prescribe Amoxicillin 500mg orally three times daily for seven days.,treatment_plan
+Auscultation of lung bases reveals minimal end-expiratory crackles that clear with cough.,examination
+Lightheadedness and feeling faint upon standing up rapidly.,symptom
+Severe bilateral frontotemporal tension headache described as a constricting tight band around the head.,symptom
 Patient has a history of hemorrhoids with intermittent painless rectal bleeding.,medical_history
-Patient has a history of cervical spondylosis with occasional radiculopathy.,medical_history
-Follow up in four weeks for formal reassessment of sleep quality and insomnia symptoms.,follow_up
-Family history of breast cancer in maternal grandmother and aunt.,medical_history
-Straight leg raise test is negative bilaterally to 80 degrees.,examination
+Patient complains of sudden sharp ear pain in the left ear.,symptom
+Patient has a remote history of treated latent tuberculosis with nine months of daily Isoniazid in 2008.,medical_history
+"Return immediately if you develop facial swelling, lip edema, or difficulty breathing.",follow_up
+Call clinic promptly if you notice any new skin lesions with irregular borders or color changes.,follow_up
+"Known Type 2 Diabetes Mellitus with peripheral neuropathy, managed on Metformin and Glimepiride.",medical_history
+"Heart regular rate and rhythm with normal S1 and S2, no murmurs or rubs.",examination
+Musculoskeletal evaluation reveals full active and passive range of motion in bilateral upper and lower joints.,examination
+Chest wall expansion is symmetric bilaterally without localized chest pain.,examination
+Initiate vitamin D3 supplementation at 2000 international units daily with meals.,treatment_plan
+History of chronic venous insufficiency with bilateral lower extremity stasis dermatitis.,medical_history
+Childhood bronchial asthma with last severe exacerbation ten years ago.,medical_history
+Prescribe Promethazine 25mg orally every six hours as needed for severe nausea.,treatment_plan
+Describes sudden sharp pain in the left lateral chest wall exacerbated by deep inspiration and coughing.,symptom
+Start Metoprolol succinate 25mg orally once daily for heart rate control.,treatment_plan
+Patient has a longstanding history of gastroesophageal reflux disease with grade B erosive esophagitis on prior EGD.,medical_history
+Intermittent pain and clicking in the right temporomandibular joint.,symptom
+Patient complains of feeling cold constantly and having brittle nails.,symptom
+Prescribe Fluticasone propionate nasal spray 50mcg per actuation two sprays in each nostril daily.,treatment_plan
+"Right elbow shows no olecranon bursitis, joint effusion, or localized warmth.",examination
+Past medical history of severe plaque psoriasis treated intermittently with topical calcipotriene.,medical_history
+Call the nurse triage line if cough persists past day seven or if chest pain develops.,follow_up
+Initiate Fluticasone propionate nasal spray two sprays in each nostril once daily.,treatment_plan
+No costovertebral angle tenderness elicited on gentle percussion bilaterally.,examination
+Cardiovascular exam reveals intact peripheral pulses in radial and dorsalis pedis arteries.,examination
+Family history significant for Type 1 diabetes in brother and celiac sprue in maternal aunt.,medical_history
+Manual muscle testing demonstrates 5/5 motor strength across proximal and distal muscle groups of all four limbs.,examination
+Reports sudden painless swelling in the right cervical lymph node area.,symptom
 Start Cetirizine 10mg orally once daily at bedtime for seasonal allergy relief.,treatment_plan
-Initiate Dextromethorphan cough syrup 10mL every eight hours as needed for dry cough.,treatment_plan
-Patient complains of sharp chest tightness on exertion.,symptom
-Known chronic gastroesophageal reflux disease for over four years.,medical_history
-Return to clinic in one week for ear re-examination to verify tympanic membrane healing.,follow_up
-Recommend maintaining a daily headache food diary to identify potential dietary triggers.,treatment_plan
-Known history of fibromyalgia managed with duloxetine and aquatic exercise.,medical_history
-Sudden onset of painful swelling in the first metatarsophalangeal joint.,symptom
-Known history of irritable bowel syndrome with alternating bowel habits.,medical_history
-Anterior rhinoscopy shows mild boggy pale turbinates with clear secretions.,examination
-Apply topical Hydrocortisone 1 percent cream to affected rash twice daily for five days.,treatment_plan
-Reports feeling anxious with racing heart during work presentations.,symptom
-Frequent urge to urinate accompanied by sharp dysuria.,symptom
-Follow up with podiatry within two weeks for diabetic foot assessment and nail care.,follow_up
-Initiate referral to sleep medicine clinic for formal diagnostic polysomnography study.,treatment_plan
-Family history of early onset osteoporosis in mother and maternal aunts.,medical_history
+Dryness in mouth and persistent excessive thirst over the past week.,symptom
+Past surgical history of left inguinal hernia repair with prosthetic mesh twelve years ago.,medical_history
+Schedule repeat fasting lipid panel in twelve weeks to assess therapeutic response to statin therapy.,follow_up
+Return in two weeks to re-evaluate rash; discontinue topical cream if burning sensation worsens.,follow_up
+Return immediately if you experience severe sudden shortness of breath or hemoptysis.,follow_up
+Seek immediate emergency care if you experience sudden onset of worst headache of life.,follow_up
+Follow up in allergy clinic in six to eight weeks for comprehensive allergen prick testing.,follow_up
+"Order complete blood count, comprehensive metabolic panel, and fasting lipid profile.",treatment_plan
+Romberg test is negative with minimal postural sway noted with patient's eyes closed for thirty seconds.,examination
+Patient notes unintentional weight gain of six kilograms despite decreased appetite over the last three months.,symptom
+Schedule routine dental checkup and periodontal evaluation within three months.,follow_up
+Past history of peptic ulcer disease confirmed on upper endoscopy.,medical_history
+Past medical history of stage 3a chronic kidney disease with baseline serum creatinine of 1.4 mg/dL.,medical_history
+History of chronic stable angina pectoris status post percutaneous coronary intervention with drug-eluting stent in 2017.,medical_history
+History of dyslipidemia on long-term Atorvastatin therapy.,medical_history
+Sharp pleuritic chest pain that worsens on taking a deep inspiration.,symptom
+Abdominal exam shows negative Murphy's sign and negative McBurney's point tenderness.,examination
+Refer patient to ophthalmology clinic for annual comprehensive diabetic retinopathy screening.,treatment_plan
+Difficulty falling asleep and waking up frequently throughout the night.,symptom
+Severe crampy abdominal pain associated with bloating and flatulence.,symptom
+Recommend smoking cessation resources and prescribe nicotine transdermal patch 21mg per twenty-four hours.,treatment_plan
+Call our department if pain is not adequately controlled with the prescribed analgesics.,follow_up
+Repeat basic metabolic panel and HbA1c in clinic in three months.,follow_up
+"History of chronic migraine headaches without aura, utilizing Rizatriptan for abortive therapy.",medical_history
+Start Amlodipine 5mg orally once daily in the morning for hypertension management.,treatment_plan
+Pain and stiffness across the lower lumbar spine after sitting for long periods.,symptom
+Follow up in clinic in two weeks for blood pressure recheck and medication review.,follow_up
+Tympanic membranes are pearly gray bilaterally with normal light reflex.,examination
+Patient complains of aching stiffness in the neck and upper shoulders.,symptom
+"Pupils are equal, round, and reactive to light and accommodation with normal extraocular muscle movements.",examination
+Tinel sign and Phalen maneuver are both negative at bilateral wrists.,examination
+"Prescribe Sertraline 25mg orally once daily for seven days, then titrate upward to 50mg daily.",treatment_plan
+Schedule repeat complete blood count in two weeks to confirm normalization of indices.,follow_up
+History of osteopenia diagnosed on dual-energy X-ray absorptiometry scan.,medical_history
+Return for blood pressure monitoring in four weeks; bring your written home blood pressure log.,follow_up
+Persistent nasal congestion with clear rhinorrhea for five days.,symptom
+Reports bilateral tinnitus described as a high-pitched ringing sound constant throughout the day.,symptom
+Advised elevating bilateral lower extremities above heart level when resting in armchair.,treatment_plan
+Order bilateral standing anteroposterior and lateral knee radiographs to assess joint space narrowing.,treatment_plan
+Initiate Omeprazole 20mg orally once daily thirty minutes before morning breakfast.,treatment_plan
+"Call the clinic triage nurse if you develop persistent nausea, unexplained vomiting, or diffuse skin eruptions.",follow_up
+History of peripheral neuropathy related to longstanding diabetes.,medical_history

@@ -9,7 +9,7 @@ import os
 import json
 import random
 import re
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any
 
 RANDOM_SEED = 42
 TOTAL_CONSULTATIONS = 320

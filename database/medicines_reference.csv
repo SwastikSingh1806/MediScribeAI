@@ -39,3 +39,51 @@ Celebrex,Celecoxib,capsule,100,200,Once daily|Twice daily,Oral
 Celexa,Citalopram,tablet,10,40,Once daily,Oral
 Insulin Glargine,Lantus|Basaglar,injection,10,80,Once daily,Subcutaneous
 Codeine,Tylenol-3|Codeine Sulfate,tablet,15,60,Every 4 hours as needed,Oral
+Ondansetron,Zofran|Emeset|Von,tablet|injection|syrup,4,8,Every 8 hours as needed,Oral|Intravenous
+Rosuvastatin,Crestor|Rosuvas|Rozavel,tablet,5,40,Once daily at bedtime,Oral
+Levothyroxine,Synthroid|Eltroxin|Thyronorm,tablet,25,200,Once daily in morning on empty stomach,Oral
+Sertraline,Zoloft|Daxid|Serta,tablet,25,200,Once daily in morning,Oral
+Escitalopram,Lexapro|Cipralex|Nexito,tablet,5,20,Once daily,Oral
+Telmisartan,Micardis|Telma|Telsar,tablet,20,80,Once daily,Oral
+Empagliflozin,Jardiance|Gibtulio,tablet,10,25,Once daily in morning,Oral
+Clindamycin,Cleocin|Dalacin,capsule|injection|gel,150,450,Every 6 hours|Every 8 hours,Oral|Intravenous|Topical
+Spironolactone,Aldactone|Spiractin,tablet,25,100,Once daily|Twice daily,Oral
+Furosemide,Lasix|Frusid,tablet|injection,20,80,Once daily in morning|Twice daily,Oral|Intravenous
+Diltiazem,Cardizem|Dilzem,tablet|capsule,30,120,Every 8 hours|Once daily (extended release),Oral
+Glimepiride,Amaryl|Glimy,tablet,1,8,Once daily before breakfast,Oral
+Allopurinol,Zyloprim|Aloprim|Zyloric,tablet,100,300,Once daily after meals,Oral
+Ramipril,Altace|Cardace,capsule|tablet,1.25,20,Once daily|Twice daily,Oral
+Enalapril,Vasotec|Envas,tablet,2.5,40,Once daily|Twice daily,Oral
+Carvedilol,Coreg|Carvil,tablet,3.125,50,Twice daily with meals,Oral
+Digoxin,Lanoxin,tablet|injection,0.125,0.25,Once daily,Oral|Intravenous
+Torsemide,Demadex|Dytor,tablet|injection,5,100,Once daily in morning,Oral|Intravenous
+Dapagliflozin,Farxiga|Forxiga,tablet,5,10,Once daily in morning,Oral
+Sitagliptin,Januvia|Istavel,tablet,25,100,Once daily,Oral
+Linagliptin,Tradjenta|Trajenta,tablet,5,5,Once daily,Oral
+Gliclazide,Diamicron|Reclide,tablet,30,120,Once daily with breakfast,Oral
+Semaglutide,Ozempic|Rybelsus|Wegovy,injection|tablet,0.25,14,Once weekly (injection)|Once daily (oral),Subcutaneous|Oral
+Piperacillin-Tazobactam,Zosyn|Tazomac,injection,2250,4500,Every 6 to 8 hours,Intravenous
+Meropenem,Merrem|Meronem,injection,500,2000,Every 8 hours,Intravenous
+Vancomycin,Vancocin,injection|capsule,125,2000,Every 12 hours,Intravenous|Oral
+Nitrofurantoin,Macrobid|Niftran,capsule,50,100,Twice daily with meals,Oral
+Trimethoprim-Sulfamethoxazole,Bactrim|Septra,tablet|suspension,80,160,Every 12 hours,Oral
+Fluconazole,Diflucan|Flucos,tablet|injection,50,400,Once daily,Oral|Intravenous
+Budesonide,Pulmicort|Budecort,inhaler|respules,0.25,1,Twice daily,Inhalation
+Formoterol,Foradil|Foracort,inhaler|capsule,6,24,Twice daily,Inhalation
+Ipratropium,Atrovent,inhaler|respules,0.25,0.5,Three to four times daily,Inhalation
+Tiotropium,Spiriva|Tiova,inhaler|capsule,9,18,Once daily,Inhalation
+Famotidine,Pepcid|Famocid,tablet,20,40,Once daily at bedtime|Twice daily,Oral
+Sucralfate,Carafate|Sucrafil,tablet|suspension,1000,4000,One hour before meals and at bedtime,Oral
+Domperidone,Motilium|Domstal,tablet|syrup,10,20,Three times daily before meals,Oral
+Fluoxetine,Prozac|Fludac,capsule|tablet,10,80,Once daily in morning,Oral
+Venlafaxine,Effexor|Venlor,capsule|tablet,37.5,225,Once daily with food,Oral
+Duloxetine,Cymbalta|Duzela,capsule,20,60,Once daily,Oral
+Clonazepam,Klonopin|Zapiz,tablet,0.25,2,Once daily at bedtime|Twice daily,Oral
+Lorazepam,Ativan|Trapex,tablet|injection,0.5,2,Two to three times daily,Oral|Intravenous
+Diazepam,Valium|Calmpose,tablet|injection,2,10,Two to four times daily as needed,Oral|Intravenous
+Pregabalin,Lyrica|Pregabid,capsule|tablet,75,300,Twice daily,Oral
+Levetiracetam,Keppra|Levipil,tablet|syrup,250,1500,Twice daily,Oral
+Rivaroxaban,Xarelto,tablet,10,20,Once daily with evening meal,Oral
+Dabigatran,Pradaxa,capsule,75,150,Twice daily,Oral
+Enoxaparin,Lovenox|Clexane,injection,20,100,Once daily|Twice daily,Subcutaneous
+Methotrexate,Trexall|Folitrax,tablet|injection,2.5,25,Once weekly,Oral|Subcutaneous

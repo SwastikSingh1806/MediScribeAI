@@ -1,6 +1,6 @@
 import re
 from typing import List, Dict, Any, Optional, Tuple
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from app.services.drug_safety import get_drug_safety_service
 
@@ -65,6 +65,8 @@ class StructuredClinicalNoteExtraction(BaseModel):
     follow_up: Optional[ClinicalItem] = None
     uncertain_items: List[ClinicalItem] = []
     prescriptions: List[ExtractedPrescriptionItem] = []
+    conversation_summary: Optional[str] = None
+    provider_info: Optional[Dict[str, Any]] = None
     ensemble_version: str = "1.0.0"
     ensemble_enabled: bool = False
     active_algorithms: List[str] = []

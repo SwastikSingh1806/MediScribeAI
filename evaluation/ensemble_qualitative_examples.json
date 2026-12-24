@@ -42,8 +42,8 @@
     "ensemble_output": [
       "Fatigue (symptom, auto_accepted_draft, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
       "Amoxicillin (allergy, needs_review, agreement=['rules_extractor'])",
-      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])",
-      "Metformin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])"
+      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor', 'spacy_extractor'])",
+      "Metformin (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor', 'spacy_extractor'])"
     ],
     "uncertain_items": [],
     "verifier_reasons": [
@@ -66,7 +66,7 @@
     "ensemble_output": [
       "Knee Pain (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
       "Amoxicillin (allergy, needs_review, agreement=['rules_extractor'])",
-      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])",
+      "Amoxicillin (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor', 'spacy_extractor'])",
       "Tenderness (finding, needs_review, agreement=['rules_extractor'])"
     ],
     "uncertain_items": [
@@ -215,17 +215,20 @@
     "transcript_snippet": "[seg-1] doctor: Good morning Robert. What brings you into the clinic today? | [seg-2] patient: I have been suffering from epigastric burning after meals. There is denies blood in stool or vomiting, but I noticed bloating in the evening. | [seg-3] doctor: Thank you for describing that. Do you have any known medical conditions or drug allergies?",
     "single_algorithm_output": [
       "Vomiting (symptom)",
-      "Codeine (allergy)",
-      "Codeine (medicine)",
-      "Omeprazole (medicine)"
+      "Epigastric Burning (symptom)",
+      "Bloating (symptom)",
+      "Codeine (allergy)"
     ],
     "ensemble_output": [
       "Vomiting (symptom, needs_review, agreement=['rules_extractor'])",
-      "Codeine (allergy, needs_review, agreement=['rules_extractor'])",
-      "Codeine (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])",
-      "Omeprazole (medicine, needs_review, agreement=['rules_extractor', 'llm_extractor'])"
+      "Epigastric Burning (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Bloating (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
+      "Codeine (allergy, needs_review, agreement=['rules_extractor'])"
     ],
-    "uncertain_items": [],
+    "uncertain_items": [
+      "Epigastric Burning",
+      "Bloating"
+    ],
     "verifier_reasons": [
       "INVENTED_DOSE_REJECTED: Dose '2mg' not in audio. Kept as null.",
       "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null."
@@ -241,18 +244,18 @@
       "Fever (symptom)",
       "Body Aches (symptom)",
       "Chills (symptom)",
-      "Prednisone (medicine)"
+      "Photophobia (symptom)"
     ],
     "ensemble_output": [
-      "Fever (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor'])",
+      "Fever (symptom, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'ml_extractor'])",
       "Body Aches (symptom, needs_review, agreement=['rules_extractor'])",
       "Chills (symptom, needs_review, agreement=['rules_extractor'])",
-      "Prednisone (medicine, needs_review, agreement=['rules_extractor', 'spacy_extractor', 'llm_extractor'])"
+      "Photophobia (symptom, needs_review, agreement=['rules_extractor', 'ml_extractor'])"
     ],
     "uncertain_items": [
-      "Chills",
       "Fever",
-      "I Have Been Suffering From Fever Of 101F For 2 Days. There Is No Stiff Neck Or Photophobia, But I Noticed Associated Body Aches And Chills."
+      "Photophobia",
+      "Fever"
     ],
     "verifier_reasons": [
       "INVENTED_DOSE_REJECTED: Dose '1 capsule' not in audio. Kept as null.",

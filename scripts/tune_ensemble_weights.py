@@ -10,7 +10,6 @@ import sys
 import json
 import hashlib
 import random
-from typing import Dict, Any, List
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
@@ -18,10 +17,15 @@ BACKEND_DIR = os.path.join(PROJECT_ROOT, "backend")
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+# pyrefly: ignore [missing-import]
 from app.ensemble.rules_extractor import RulesExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.spacy_extractor import SpacyExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.llm_extractor import LLMExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.ml_extractor import MLExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.combine import CandidateCombiner, normalize_clinical_value
 
 

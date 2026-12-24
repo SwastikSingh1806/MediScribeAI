@@ -1,6 +1,6 @@
 import re
 import logging
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 from app.ensemble.candidate import Candidate
 from app.ensemble.base import BaseExtractor
 
@@ -33,8 +33,12 @@ class SpacyEntityRulerEngine:
         {"label": "SYMPTOM", "pattern": "palpitations", "id": "symptom_palpitations"},
         {"label": "SYMPTOM", "pattern": "itchy rash", "id": "symptom_rash"},
         {"label": "SYMPTOM", "pattern": "wheezing", "id": "symptom_wheezing"},
+        {"label": "SYMPTOM", "pattern": "epigastric burning", "id": "symptom_epigastric_burning"},
+        {"label": "SYMPTOM", "pattern": "bloating", "id": "symptom_bloating"},
+        {"label": "SYMPTOM", "pattern": "exertional dyspnea", "id": "symptom_exertional_dyspnea"},
+        {"label": "SYMPTOM", "pattern": "resting tremor", "id": "symptom_resting_tremor"},
 
-        # Medications
+        # Medications (RxNorm / WHO Core Reference)
         {"label": "MEDICINE", "pattern": "amoxicillin", "id": "med_amoxicillin"},
         {"label": "MEDICINE", "pattern": "augmentin", "id": "med_augmentin"},
         {"label": "MEDICINE", "pattern": "azithromycin", "id": "med_azithromycin"},
@@ -48,6 +52,21 @@ class SpacyEntityRulerEngine:
         {"label": "MEDICINE", "pattern": "cetirizine", "id": "med_cetirizine"},
         {"label": "MEDICINE", "pattern": "prednisone", "id": "med_prednisone"},
         {"label": "MEDICINE", "pattern": "albuterol", "id": "med_albuterol"},
+        {"label": "MEDICINE", "pattern": "pantoprazole", "id": "med_pantoprazole"},
+        {"label": "MEDICINE", "pattern": "rosuvastatin", "id": "med_rosuvastatin"},
+        {"label": "MEDICINE", "pattern": "atorvastatin", "id": "med_atorvastatin"},
+        {"label": "MEDICINE", "pattern": "levothyroxine", "id": "med_levothyroxine"},
+        {"label": "MEDICINE", "pattern": "sertraline", "id": "med_sertraline"},
+        {"label": "MEDICINE", "pattern": "escitalopram", "id": "med_escitalopram"},
+        {"label": "MEDICINE", "pattern": "telmisartan", "id": "med_telmisartan"},
+        {"label": "MEDICINE", "pattern": "empagliflozin", "id": "med_empagliflozin"},
+        {"label": "MEDICINE", "pattern": "clindamycin", "id": "med_clindamycin"},
+        {"label": "MEDICINE", "pattern": "spironolactone", "id": "med_spironolactone"},
+        {"label": "MEDICINE", "pattern": "furosemide", "id": "med_furosemide"},
+        {"label": "MEDICINE", "pattern": "diltiazem", "id": "med_diltiazem"},
+        {"label": "MEDICINE", "pattern": "glimepiride", "id": "med_glimepiride"},
+        {"label": "MEDICINE", "pattern": "allopurinol", "id": "med_allopurinol"},
+        {"label": "MEDICINE", "pattern": "ondansetron", "id": "med_ondansetron"},
 
         # Allergens
         {"label": "ALLERGY", "pattern": "penicillin", "id": "allergy_penicillin"},
@@ -60,11 +79,15 @@ class SpacyEntityRulerEngine:
         {"label": "FINDING", "pattern": "heart sounds normal s1 and s2", "id": "finding_normal_heart"},
         {"label": "FINDING", "pattern": "erythematous", "id": "finding_erythema"},
         {"label": "FINDING", "pattern": "no facial swelling", "id": "finding_no_angioedema"},
+        {"label": "FINDING", "pattern": "normoactive bowel sounds", "id": "finding_bowel_sounds"},
+        {"label": "FINDING", "pattern": "vesicular breath sounds", "id": "finding_vesicular"},
 
         # Plan & Followup
         {"label": "PLAN", "pattern": "rest and hydration", "id": "plan_rest"},
         {"label": "PLAN", "pattern": "drink warm liquids", "id": "plan_liquids"},
         {"label": "PLAN", "pattern": "supportive care", "id": "plan_supportive"},
+        {"label": "PLAN", "pattern": "dash diet", "id": "plan_dash_diet"},
+        {"label": "PLAN", "pattern": "sodium restriction", "id": "plan_sodium_restriction"},
         {"label": "FOLLOW_UP", "pattern": "return immediately if symptoms worsen", "id": "follow_up_worsen"},
         {"label": "FOLLOW_UP", "pattern": "follow up in 2 weeks", "id": "follow_up_2wks"},
     ]

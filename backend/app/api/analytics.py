@@ -1,10 +1,28 @@
 import os
 import json
-from fastapi import APIRouter, HTTPException, Depends
+from typing import Optional, Dict, Any, List
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Depends, Query, Response
+from sqlalchemy.orm import Session
 from app.core.security import get_current_user
 from app.db.models import User
+from app.db.session import get_db
 
 router = APIRouter(prefix="/analytics", tags=["Analytics & Evaluation"])
+
+
+def get_project_root() -> str:
+    """Robustly resolve project repository root across symlinks and import paths."""
+    curr = os.path.abspath(os.path.dirname(__file__))
+    repo_root = curr
+    for _ in range(5):
+        if os.path.exists(os.path.join(repo_root, "backend")) or os.path.exists(os.path.join(repo_root, "package.json")):
+            return repo_root
+        parent = os.path.dirname(repo_root)
+        if parent == repo_root:
+            break
+        repo_root = parent
+    return os.path.abspath(os.path.join(curr, "..", "..", ".."))
 
 
 @router.get("/evaluation")
@@ -15,7 +33,7 @@ def get_evaluation_metrics(
     Returns Stage D formal evaluation harness metrics, including WER, fact coverage,
     unsupported claim rate, prescription field accuracy, and ambiguity flag rates.
     """
-    summary_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "docs", "evaluation_summary.json"))
+    summary_path = os.path.join(get_project_root(), "docs", "evaluation_summary.json")
     if not os.path.exists(summary_path):
         raise HTTPException(status_code=404, detail="Evaluation metrics report not found. Run scripts/evaluate.ps1 first.")
 
@@ -39,7 +57,7 @@ def get_dashboard_insights(
     - Follow-up reminders scheduled
     """
     from app.db.session import SessionLocal
-    from app.db.models import ClinicalNote, Encounter, FollowUpReminder
+    from app.db.models import ClinicalNote, FollowUpReminder
 
     db = SessionLocal()
     try:
@@ -94,7 +112,7 @@ def get_rl_benchmark_results(
     Returns Stage 3 & 4 Verifiable Reinforcement Learning (GRPO) evaluation results,
     including baseline vs GRPO performance, reward component weights, and safety verification.
     """
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    repo_root = get_project_root()
     benchmark_path = os.path.join(repo_root, "evaluation", "rl_benchmark_results.json")
     rewards_config_path = os.path.join(repo_root, "backend", "app", "rewards", "config.json")
 
@@ -130,9 +148,10 @@ def get_ensemble_benchmark_results(
     Returns Stage 6 Multi-Algorithm Ensemble Benchmark, Ablation Study, and Qualitative Cases.
     Labelled strictly as Synthetic Data Only.
     """
-    results_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "evaluation", "ensemble_benchmark_results.json"))
-    qualitative_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "evaluation", "ensemble_qualitative_examples.json"))
-    weights_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ensemble", "tuned_weights.json"))
+    repo_root = get_project_root()
+    results_path = os.path.join(repo_root, "evaluation", "ensemble_benchmark_results.json")
+    qualitative_path = os.path.join(repo_root, "evaluation", "ensemble_qualitative_examples.json")
+    weights_path = os.path.join(repo_root, "backend", "app", "ensemble", "tuned_weights.json")
 
     if not os.path.exists(results_path):
         raise HTTPException(
@@ -162,5 +181,101 @@ def get_ensemble_benchmark_results(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to load ensemble benchmark results: {str(e)}")
+
+
+# ---------------------------------------------------------
+# Human-in-the-Loop (HITL) Active Learning & DPO Dataset API
+# ---------------------------------------------------------
+
+class ActiveLearningConfigUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    min_edit_ratio: Optional[float] = Field(None, ge=0.0, le=1.0)
+    auto_log_on_approval: Optional[bool] = None
+
+
+class DiffSimulationRequest(BaseModel):
+    draft_text: str
+    approved_text: str
+
+
+@router.get("/active-learning/stats")
+def get_active_learning_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Returns active learning dataset KPI statistics and configuration."""
+    from app.services.active_learning import get_active_learning_analytics
+    return get_active_learning_analytics(db=db)
+
+
+@router.patch("/active-learning/config")
+def update_active_learning_settings(
+    data: ActiveLearningConfigUpdate,
+    current_user: User = Depends(get_current_user)
+):
+    """Updates runtime configuration for Human-in-the-Loop active learning logging."""
+    from app.services.active_learning import update_active_learning_config
+    updated = update_active_learning_config(
+        enabled=data.enabled,
+        min_edit_ratio=data.min_edit_ratio,
+        auto_log_on_approval=data.auto_log_on_approval
+    )
+    return {
+        "status": "success",
+        "config": updated,
+        "message": "Active learning configuration successfully updated."
+    }
+
+
+@router.get("/active-learning/export")
+def export_active_learning_dpo_dataset(
+    min_edit_ratio: Optional[float] = Query(None, description="Optional minimum edit ratio filter"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Exports captured clinician feedback pairs as a downloadable JSONL file
+    formatted for Direct Preference Optimization (DPO) and RLHF fine-tuning.
+    """
+    from fastapi.responses import Response
+    from app.services.active_learning import export_dpo_dataset_jsonl
+
+    jsonl_content = export_dpo_dataset_jsonl(db=db, min_edit_ratio=min_edit_ratio)
+    
+    return Response(
+        content=jsonl_content,
+        media_type="application/x-jsonlines",
+        headers={
+            "Content-Disposition": 'attachment; filename="mediscribe_dpo_dataset.jsonl"'
+        }
+    )
+
+
+@router.post("/active-learning/simulate-diff")
+def simulate_active_learning_diff(
+    data: DiffSimulationRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Computes real-time token diff, Levenshtein edit distance, and DPO pair preview
+    between an AI draft and a clinician-edited text.
+    """
+    from app.services.active_learning import compute_token_diff
+    diff = compute_token_diff(data.draft_text, data.approved_text)
+    
+    return {
+        "metrics": diff,
+        "is_significant": diff["edit_ratio"] >= 0.05,
+        "simulated_dpo_sample": {
+            "prompt": "Consultation clinical transcript...",
+            "rejected": data.draft_text,
+            "chosen": data.approved_text,
+            "metadata": {
+                "edit_ratio": diff["edit_ratio"],
+                "levenshtein_distance": diff["levenshtein_distance"]
+            }
+        }
+    }
+
 
 

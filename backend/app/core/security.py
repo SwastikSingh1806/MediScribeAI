@@ -29,6 +29,15 @@ def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8")[:72], salt).decode("utf-8")
 
 
+import hmac
+import hashlib
+import time
+
+ACTIVE_REFRESH_TOKENS: set[str] = set()
+LOGIN_ATTEMPTS: dict[str, dict] = {}
+RATE_LIMIT_BUCKETS: dict[str, list[float]] = {}
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     now_utc = datetime.now(timezone.utc)
@@ -36,8 +45,117 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         expire = now_utc + expires_delta
     else:
         expire = now_utc + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "type": "access"})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def create_refresh_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode = data.copy()
+    now_utc = datetime.now(timezone.utc)
+    if expires_delta:
+        expire = now_utc + expires_delta
+    else:
+        expire = now_utc + timedelta(minutes=settings.REFRESH_TOKEN_EXPIRE_MINUTES)
+    jti = str(uuid.uuid4())
+    to_encode.update({"exp": expire, "jti": jti, "type": "refresh"})
+    ACTIVE_REFRESH_TOKENS.add(jti)
+    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def rotate_refresh_token(refresh_token: str, db: Session) -> tuple[str, str, User]:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired refresh token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(refresh_token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") != "refresh":
+            raise credentials_exception
+        jti = payload.get("jti")
+        if not jti or jti not in ACTIVE_REFRESH_TOKENS:
+            raise credentials_exception
+        user_id_str = payload.get("sub")
+        if not user_id_str:
+            raise credentials_exception
+        user_id = uuid.UUID(user_id_str)
+    except (JWTError, ValueError):
+        raise credentials_exception
+
+    user = db.query(User).filter(User.id == user_id, User.is_active == True).first()
+    if not user:
+        raise credentials_exception
+
+    # Invalidate previous token
+    ACTIVE_REFRESH_TOKENS.discard(jti)
+
+    # Issue new token pair
+    new_access_token = create_access_token(data={"sub": str(user.id), "role": user.role})
+    new_refresh_token = create_refresh_token(data={"sub": str(user.id), "role": user.role})
+
+    return new_access_token, new_refresh_token, user
+
+
+def check_account_lockout(email: str):
+    record = LOGIN_ATTEMPTS.get(email)
+    if not record:
+        return
+    locked_until = record.get("locked_until")
+    if locked_until:
+        now = datetime.now(timezone.utc)
+        if now < locked_until:
+            remaining_mins = max(1, int((locked_until - now).total_seconds() / 60))
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail=f"Account locked due to multiple failed login attempts. Please retry after {remaining_mins} minute(s)."
+            )
+        else:
+            # Lockout expired, reset attempts
+            del LOGIN_ATTEMPTS[email]
+
+
+def record_failed_login(email: str):
+    record = LOGIN_ATTEMPTS.setdefault(email, {"failed_count": 0, "locked_until": None})
+    record["failed_count"] += 1
+    if record["failed_count"] >= settings.MAX_FAILED_LOGIN_ATTEMPTS:
+        record["locked_until"] = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCOUNT_LOCKOUT_MINUTES)
+
+
+def record_successful_login(email: str):
+    LOGIN_ATTEMPTS.pop(email, None)
+
+
+def check_rate_limit(key: str, max_requests: int = 20, window_seconds: int = 60):
+    now = time.time()
+    timestamps = RATE_LIMIT_BUCKETS.setdefault(key, [])
+    # Remove timestamps older than window
+    cutoff = now - window_seconds
+    RATE_LIMIT_BUCKETS[key] = [t for t in timestamps if t > cutoff]
+    if len(RATE_LIMIT_BUCKETS[key]) >= max_requests:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Please wait before submitting more requests."
+        )
+    RATE_LIMIT_BUCKETS[key].append(now)
+
+
+def generate_signed_file_token(storage_key: str, expires_in_seconds: int = 900) -> dict:
+    expires_at = int(time.time()) + expires_in_seconds
+    payload_str = f"{storage_key}:{expires_at}"
+    sig = hmac.new(settings.FILE_SIGNING_SECRET.encode(), payload_str.encode(), hashlib.sha256).hexdigest()
+    return {
+        "storage_key": storage_key,
+        "expires_at": expires_at,
+        "signature": sig
+    }
+
+
+def verify_signed_file_token(storage_key: str, expires_at: int, signature: str) -> bool:
+    if time.time() > expires_at:
+        return False
+    payload_str = f"{storage_key}:{expires_at}"
+    expected_sig = hmac.new(settings.FILE_SIGNING_SECRET.encode(), payload_str.encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected_sig, signature)
 
 
 def get_current_user(
@@ -51,6 +169,8 @@ def get_current_user(
     )
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") == "refresh":
+            raise credentials_exception
         user_id_str: str = payload.get("sub")
         if user_id_str is None:
             raise credentials_exception

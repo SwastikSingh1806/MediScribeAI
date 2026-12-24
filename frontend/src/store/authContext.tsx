@@ -12,23 +12,34 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(() => {
+    return localStorage.getItem("mediscribe_token");
+  });
 
-  useEffect(() => {
-    const savedToken = localStorage.getItem("mediscribe_token");
+  const [user, setUser] = useState<User | null>(() => {
     const savedUser = localStorage.getItem("mediscribe_user");
-
-    if (savedToken && savedUser) {
-      setToken(savedToken);
+    if (savedUser) {
       try {
-        setUser(JSON.parse(savedUser));
+        return JSON.parse(savedUser);
       } catch {
-        // fallback
+        return null;
       }
     }
-    setIsLoading(false);
+    return null;
+  });
+
+  const [isLoading] = useState(false);
+
+  // Clean session expiration handler (avoids abrupt window.location.reload())
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener("mediscribe:auth:session_expired", handleSessionExpired);
+    return () => {
+      window.removeEventListener("mediscribe:auth:session_expired", handleSessionExpired);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {

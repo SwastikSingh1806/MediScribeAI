@@ -4,7 +4,7 @@ import json
 import random
 import importlib.metadata
 from datetime import datetime, timezone
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 import jiwer
 
@@ -13,7 +13,9 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "bac
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
+# pyrefly: ignore [missing-import]
 from app.services.clinical_extraction import ClinicalExtractor
+# pyrefly: ignore [missing-import]
 from app.services.drug_safety import get_drug_safety_service
 
 

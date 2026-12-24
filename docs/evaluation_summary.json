@@ -14,7 +14,7 @@
     "pydantic_version": "2.13.4",
     "whisper_model": "base (configurable: tiny/base/small)",
     "classifier_model": "TF-IDF + LogisticRegression (scikit-learn)",
-    "timestamp": "2026-10-10T16:20:48.115113+00:00",
+    "timestamp": "2026-10-24T14:06:08.176086+00:00",
     "random_seed": 42
   }
 }

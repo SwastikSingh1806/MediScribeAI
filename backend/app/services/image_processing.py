@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 import base64
-from typing import Dict, Any, Tuple, Optional
+from typing import Dict, Any
 
 
 class ImageProcessingService:

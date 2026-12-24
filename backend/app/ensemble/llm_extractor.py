@@ -1,11 +1,11 @@
 import json
 import re
 import logging
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any
 
 from app.ensemble.candidate import Candidate
 from app.ensemble.base import BaseExtractor
-from app.services.clinical_extraction import ClinicalExtractor, StructuredClinicalNoteExtraction
+from app.services.clinical_extraction import ClinicalExtractor
 
 logger = logging.getLogger("mediscribe.ensemble.llm")
 

@@ -11,7 +11,8 @@ from app.db.models import Encounter, Prescription, PrescriptionItem, Patient, Us
 from app.schemas.prescription import (
     PrescriptionResponse,
     PrescriptionItemResponse,
-    PrescriptionApprovalRequest
+    PrescriptionApprovalRequest,
+    CheckDDIRequest
 )
 from app.core.security import get_current_user, record_audit, require_role
 from app.services.drug_safety import get_drug_safety_service
@@ -76,13 +77,28 @@ def get_encounter_prescriptions(
             }
             for it in p.items
         ]
+        # Collect prior active medications for multi-encounter safety checking
+        prior_active_meds = []
+        if patient:
+            prior_prescriptions = db.query(Prescription).join(Encounter).filter(
+                Encounter.patient_id == patient.id,
+                Encounter.id != p.encounter_id,
+                Prescription.status == "approved"
+            ).all()
+            for pr in prior_prescriptions:
+                for pit in pr.items:
+                    if pit.medicine_name:
+                        prior_active_meds.append(pit.medicine_name)
+
         eval_res = safety_svc.evaluate_prescription_safety(
             raw_items,
-            patient_allergies=patient.known_allergies if patient else None
+            patient_allergies=patient.known_allergies if patient else None,
+            current_active_medications=prior_active_meds
         )
         resp.blocking_warnings = eval_res["blocking_warnings"]
         resp.non_blocking_warnings = eval_res["non_blocking_warnings"]
         resp.has_blocking_warnings = len(eval_res["blocking_warnings"]) > 0
+        resp.interactions = eval_res.get("interactions", [])
 
         # Annotate item candidate lists for UI
         ambig_map = {a["query"].lower(): a for a in eval_res["ambiguous_drugs"]}
@@ -213,9 +229,23 @@ def approve_prescription(
         }
         for it in items
     ]
+    # Collect prior active medications for multi-encounter safety checking
+    prior_active_meds = []
+    if patient:
+        prior_prescriptions = db.query(Prescription).join(Encounter).filter(
+            Encounter.patient_id == patient.id,
+            Encounter.id != prescription.encounter_id,
+            Prescription.status == "approved"
+        ).all()
+        for pr in prior_prescriptions:
+            for pit in pr.items:
+                if pit.medicine_name:
+                    prior_active_meds.append(pit.medicine_name)
+
     eval_res = safety_svc.evaluate_prescription_safety(
         raw_items,
-        patient_allergies=patient_allergies
+        patient_allergies=patient_allergies,
+        current_active_medications=prior_active_meds
     )
 
     blocking_warnings = list(eval_res["blocking_warnings"])
@@ -276,4 +306,39 @@ def approve_prescription(
     resp.blocking_warnings = blocking_warnings
     resp.non_blocking_warnings = non_blocking_warnings
     resp.has_blocking_warnings = len(blocking_warnings) > 0
+    resp.interactions = eval_res.get("interactions", [])
     return resp
+
+
+@router.post("/encounters/{encounter_id}/check-ddi")
+def check_encounter_drug_interactions(
+    encounter_id: uuid.UUID,
+    body: CheckDDIRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Real-time Drug-Drug Interaction (DDI) endpoint.
+    Evaluates list of medications against the clinical contraindication matrix.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    safety_svc = get_drug_safety_service()
+    interactions = safety_svc.check_drug_drug_interactions(body.medicines)
+
+    has_contraindication = any(i["severity"] == "CONTRAINDICATED" for i in interactions)
+    has_major = any(i["severity"] == "MAJOR" for i in interactions)
+
+    return {
+        "encounter_id": str(encounter_id),
+        "total_medicines_checked": len(body.medicines),
+        "interactions_count": len(interactions),
+        "has_contraindications": has_contraindication,
+        "has_major_interactions": has_major,
+        "interactions": interactions
+    }

@@ -4,8 +4,9 @@ import json
 import random
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 import jiwer
+from typing import Dict, Any
 
 # Add backend to path
 backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))

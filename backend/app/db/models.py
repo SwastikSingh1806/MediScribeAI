@@ -2,11 +2,11 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
     Column, String, Boolean, Integer, Numeric, Text, DateTime, Date,
-    ForeignKey, CheckConstraint, UniqueConstraint, Index
+    ForeignKey, CheckConstraint, UniqueConstraint
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.types import JSON
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 from app.db.session import Base
 
 # Universal UUID type handling
@@ -48,6 +48,7 @@ class Patient(Base):
     phone = Column(String(32), nullable=True)
     emergency_contact = Column(String(128), nullable=True)
     known_allergies = Column(Text, nullable=True)
+    is_synthetic = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     assigned_doctor = relationship("User", back_populates="patients")
@@ -64,13 +65,24 @@ class Encounter(Base):
     encounter_date = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     consent_status = Column(String(32), nullable=False, default="pending")
     consent_timestamp = Column(DateTime(timezone=True), nullable=True)
-    status = Column(String(32), nullable=False, default="in_progress")
+    status = Column(String(32), nullable=False, default="awaiting_consent")
+    idempotency_key = Column(String(64), unique=True, nullable=True, index=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+    is_synthetic = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         CheckConstraint("consent_status IN ('pending', 'granted', 'revoked')", name="check_consent_status"),
-        CheckConstraint("status IN ('scheduled', 'in_progress', 'completed', 'cancelled')", name="check_encounter_status"),
+        CheckConstraint("status IN ('scheduled', 'awaiting_consent', 'ready_to_record', 'recording', 'in_progress', 'completed', 'cancelled', 'failed')", name="check_encounter_status"),
+        CheckConstraint("(status NOT IN ('recording', 'in_progress')) OR (consent_status = 'granted')", name="check_consent_before_progress"),
     )
+
+    @validates("status")
+    def validate_status_transition(self, key, value):
+        if value in ["in_progress", "recording"] and self.consent_status != "granted":
+            raise ValueError("Informed consent must be granted before advancing encounter to in_progress or recording.")
+        return value
 
     patient = relationship("Patient", back_populates="encounters")
     doctor = relationship("User", back_populates="encounters")
@@ -213,6 +225,7 @@ class Document(Base):
     original_filename = Column(String(255), nullable=False)
     extracted_text = Column(Text, nullable=True)
     confidence_score = Column(Numeric(5, 2), nullable=True)
+    summary_json = Column(JSON_TYPE, nullable=True)
     status = Column(String(32), nullable=False, default="uploaded")
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -278,3 +291,42 @@ class FollowUpReminder(Base):
     encounter = relationship("Encounter")
     patient = relationship("Patient")
 
+
+
+class DoctorFeedbackSample(Base):
+    __tablename__ = "doctor_feedback_samples"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    encounter_id = Column(UUID_TYPE, ForeignKey("encounters.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    note_id = Column(UUID_TYPE, ForeignKey("clinical_notes.id", ondelete="SET NULL"), nullable=True, index=True)
+    prompt_transcript = Column(Text, nullable=False)
+    ai_draft_content = Column(Text, nullable=False)
+    doctor_approved_content = Column(Text, nullable=False)
+    section_diffs = Column(JSON_TYPE, nullable=True, default=dict)
+    levenshtein_distance = Column(Integer, nullable=False, default=0)
+    edit_ratio = Column(Numeric(6, 4), nullable=False, default=0.0)
+    is_significant_edit = Column(Boolean, nullable=False, default=False)
+    dpo_pair_json = Column(JSON_TYPE, nullable=True, default=dict)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    encounter = relationship("Encounter")
+    doctor = relationship("User")
+    note = relationship("ClinicalNote")
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    patient_id = Column(UUID_TYPE, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    scheduled_for = Column(DateTime(timezone=True), nullable=False)
+    reason_for_visit = Column(String(500), nullable=False)
+    visit_type = Column(String(50), nullable=False, default="in_person")
+    status = Column(String(50), nullable=False, default="scheduled")
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    patient = relationship("Patient", backref="appointments")
+    doctor = relationship("User", backref="doctor_appointments")

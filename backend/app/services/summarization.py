@@ -167,8 +167,38 @@ class EnsembleSummarizationService(SummarizationService):
             return fallback
 
 
+class LLMSummarizationService(SummarizationService):
+    """
+    LLM-powered clinical summarization provider.
+    Supports Google Gemini, Groq, OpenAI, and Local Ollama with verbatim citation grounding.
+    Falls back gracefully to MockSummarizationService if offline or unconfigured.
+    """
+    def __init__(self, provider: Optional[str] = None, model: Optional[str] = None):
+        from app.services.llm_service import get_llm_service
+        self.llm_service = get_llm_service()
+        self.provider = provider
+        self.model = model
+
+    def generate_clinical_note(
+        self,
+        segments: List[Dict[str, Any]],
+        patient_allergies: Optional[str] = None,
+        patient_name: Optional[str] = None
+    ) -> StructuredClinicalNoteExtraction:
+        return self.llm_service.summarize_transcript(
+            segments=segments,
+            patient_allergies=patient_allergies,
+            patient_name=patient_name,
+            provider=self.provider,
+            model=self.model
+        )
+
+
 def get_summarization_service() -> SummarizationService:
-    provider = getattr(settings, "SUMMARIZATION_PROVIDER", "ensemble").lower()
+    provider = getattr(settings, "SUMMARIZATION_PROVIDER", "ensemble").lower().strip()
+    if provider in ("llm", "openai", "gemini", "groq", "ollama"):
+        prov_arg = provider if provider != "llm" else None
+        return LLMSummarizationService(provider=prov_arg)
     if provider == "ensemble":
         return EnsembleSummarizationService()
     if provider == "local_rl_model":

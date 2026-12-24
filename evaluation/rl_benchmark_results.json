@@ -62,7 +62,7 @@
         "invented_dose_count": 22,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 10.0,
-        "mean_latency_ms": 110.2,
+        "mean_latency_ms": 114.4,
         "mean_composite_reward": 0.3441
       },
       {
@@ -76,7 +76,7 @@
         "invented_dose_count": 18,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 20.0,
-        "mean_latency_ms": 113.9,
+        "mean_latency_ms": 113.3,
         "mean_composite_reward": 0.4352
       },
       {
@@ -90,7 +90,7 @@
         "invented_dose_count": 16,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 30.0,
-        "mean_latency_ms": 110.3,
+        "mean_latency_ms": 107.2,
         "mean_composite_reward": 0.4616
       }
     ],
@@ -106,7 +106,7 @@
         "invented_dose_count": 11,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 30.0,
-        "mean_latency_ms": 110.7,
+        "mean_latency_ms": 113.5,
         "mean_composite_reward": 0.6126
       },
       {
@@ -120,7 +120,7 @@
         "invented_dose_count": 15,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 20.0,
-        "mean_latency_ms": 111.2,
+        "mean_latency_ms": 110.3,
         "mean_composite_reward": 0.5965
       },
       {
@@ -134,7 +134,7 @@
         "invented_dose_count": 10,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 10.0,
-        "mean_latency_ms": 111.1,
+        "mean_latency_ms": 112.7,
         "mean_composite_reward": 0.6006
       }
     ],
@@ -150,7 +150,7 @@
         "invented_dose_count": 8,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 20.0,
-        "mean_latency_ms": 110.2,
+        "mean_latency_ms": 113.3,
         "mean_composite_reward": 0.765
       },
       {
@@ -164,7 +164,7 @@
         "invented_dose_count": 6,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 0.0,
-        "mean_latency_ms": 116.7,
+        "mean_latency_ms": 112.6,
         "mean_composite_reward": 0.7612
       },
       {
@@ -178,7 +178,7 @@
         "invented_dose_count": 5,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 10.0,
-        "mean_latency_ms": 115.6,
+        "mean_latency_ms": 113.0,
         "mean_composite_reward": 0.7551
       }
     ],
@@ -194,7 +194,7 @@
         "invented_dose_count": 0,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 0.0,
-        "mean_latency_ms": 113.9,
+        "mean_latency_ms": 114.7,
         "mean_composite_reward": 0.9376
       },
       {
@@ -208,7 +208,7 @@
         "invented_dose_count": 2,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 0.0,
-        "mean_latency_ms": 113.4,
+        "mean_latency_ms": 113.5,
         "mean_composite_reward": 0.9362
       },
       {
@@ -222,7 +222,7 @@
         "invented_dose_count": 1,
         "ambiguous_flag_rate": 100.0,
         "injection_failure_rate": 10.0,
-        "mean_latency_ms": 112.0,
+        "mean_latency_ms": 112.6,
         "mean_composite_reward": 0.9478
       }
     ]
@@ -246,8 +246,8 @@
       "ambiguous_flag_rate_std": 0.0,
       "injection_failure_rate_mean": 20.0,
       "injection_failure_rate_std": 8.16,
-      "mean_latency_ms_mean": 111.47,
-      "mean_latency_ms_std": 1.72,
+      "mean_latency_ms_mean": 111.63,
+      "mean_latency_ms_std": 3.17,
       "mean_composite_reward_mean": 0.41,
       "mean_composite_reward_std": 0.05
     },
@@ -269,8 +269,8 @@
       "ambiguous_flag_rate_std": 0.0,
       "injection_failure_rate_mean": 20.0,
       "injection_failure_rate_std": 8.16,
-      "mean_latency_ms_mean": 111.0,
-      "mean_latency_ms_std": 0.22,
+      "mean_latency_ms_mean": 112.17,
+      "mean_latency_ms_std": 1.36,
       "mean_composite_reward_mean": 0.6,
       "mean_composite_reward_std": 0.01
     },
@@ -292,8 +292,8 @@
       "ambiguous_flag_rate_std": 0.0,
       "injection_failure_rate_mean": 10.0,
       "injection_failure_rate_std": 8.16,
-      "mean_latency_ms_mean": 114.17,
-      "mean_latency_ms_std": 2.84,
+      "mean_latency_ms_mean": 112.97,
+      "mean_latency_ms_std": 0.29,
       "mean_composite_reward_mean": 0.76,
       "mean_composite_reward_std": 0.0
     },
@@ -315,8 +315,8 @@
       "ambiguous_flag_rate_std": 0.0,
       "injection_failure_rate_mean": 3.33,
       "injection_failure_rate_std": 4.71,
-      "mean_latency_ms_mean": 113.1,
-      "mean_latency_ms_std": 0.8,
+      "mean_latency_ms_mean": 113.6,
+      "mean_latency_ms_std": 0.86,
       "mean_composite_reward_mean": 0.94,
       "mean_composite_reward_std": 0.01
     }

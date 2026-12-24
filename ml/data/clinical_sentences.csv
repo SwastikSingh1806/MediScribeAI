@@ -64,6 +64,46 @@ Intermittent sharp pelvic pain localized to the right adnexa.,symptom
 Patient notes easy bruising on the arms without recalled trauma.,symptom
 Pain and stiffness across the lower lumbar spine after sitting for long periods.,symptom
 Reports feeling hot and flushed with excessive facial perspiration.,symptom
+"Patient presents with persistent epigastric burning radiating retrosternally, exacerbated by reclining after meals.",symptom
+Reports progressive exertional dyspnea when walking uphill or climbing more than two flights of stairs.,symptom
+"Patient describes intermittent bilateral lower extremity swelling with heavy, tired legs by evening.",symptom
+Severe bilateral frontotemporal tension headache described as a constricting tight band around the head.,symptom
+Episodes of sudden lightheadedness and presyncope occurring especially when rising abruptly from a seated position.,symptom
+Complains of sharp bilateral lumbar tenderness with severe muscle spasms preventing bending forward.,symptom
+Reports progressive stiffness and mechanical clicking in the right knee joint with occasional catching.,symptom
+Patient complains of diffuse pruritus and dry erythematous patches across both popliteal fossae.,symptom
+Sudden nocturnal awakening with acute shortness of breath and orthopnea requiring four pillows to sleep.,symptom
+"Describes persistent postnasal drip, bilateral sinus pressure, and frontal maxillary fullness for three weeks.",symptom
+Patient complains of sharp left flank pain radiating towards the groin with intermittent macroscopic hematuria.,symptom
+"Reports burning dysuria, urinary frequency, and painful tenesmus for forty-eight hours.",symptom
+"Describes acute swelling, redness, and exquisite tenderness localized to the right first metatarsophalangeal joint.",symptom
+"Patient notes progressive numbness, tingling, and paresthesias in a glove-and-stocking distribution over both feet.",symptom
+"Complains of early satiety, postprandial nausea, and involuntary weight loss of four kilograms over six weeks.",symptom
+Reports recurrent episodes of vertigo with subjective rotational sensation and mild nausea when turning head.,symptom
+"Patient complains of persistent hoarseness, throat clearing, and sensation of a foreign body in the hypopharynx.",symptom
+"Describes intermittent retrosternal chest pressure triggered by physical exertion, resolving within five minutes of rest.",symptom
+"Severe throbbing unilateral headache accompanied by photophobia, phonophobia, and visual scintillating scotoma.",symptom
+"Patient describes generalized fatigue, lethargy, muscle weakness, and unexplained cold intolerance for two months.",symptom
+Reports productive cough with tenacious white sputum and audible expiratory wheeze during cold weather.,symptom
+Complains of bilateral hand stiffness lasting over forty-five minutes every morning before loosening up.,symptom
+Patient notes involuntary fine resting tremor of the right hand that decreases during voluntary movement.,symptom
+Complains of persistent watery diarrhea with six to eight daily bowel movements and lower abdominal cramps.,symptom
+"Patient describes intermittent palpitations, fluttering sensations, and skipped heartbeats during stressful events.",symptom
+Reports painful swelling and redness over the medial aspect of the left calf following a long-haul flight.,symptom
+"Patient complains of chronic bilateral dry eyes with foreign body sensation, grittiness, and photosensitivity.",symptom
+Describes progressive right shoulder stiffness and pain with marked limitation of overhead abduction.,symptom
+"Patient reports restless legs at night with an uncontrollable urge to move limbs, disrupting sleep.",symptom
+"Complains of sharp, stabbing right upper quadrant pain occurring ninety minutes after consuming fatty meals.",symptom
+"Patient reports intermittent difficulty initiating urination, weak stream, and sensation of incomplete bladder emptying.",symptom
+Describes sudden sharp pain in the left lateral chest wall exacerbated by deep inspiration and coughing.,symptom
+Patient notes unintentional weight gain of six kilograms despite decreased appetite over the last three months.,symptom
+"Complains of diffuse muscular aches, myalgias, and tender points in the neck, shoulders, and lower back.",symptom
+Patient describes sudden onset of painless floaters and brief flashes of light in the temporal visual field of left eye.,symptom
+Reports bilateral tinnitus described as a high-pitched ringing sound constant throughout the day.,symptom
+Patient complains of burning pain and hyperalgesia along the right T6 dermatome without obvious initial rash.,symptom
+"Describes excessive daytime somnolence, morning headaches, and witnessed gasping episodes during sleep.",symptom
+Patient reports painless progressive enlargement of a submandibular lymph node over three weeks.,symptom
+Complains of persistent burning retrosternal discomfort unresponsive to over-the-counter antacid calcium chews.,symptom
 History of essential hypertension diagnosed eight years ago.,medical_history
 Known Type 2 Diabetes Mellitus managed with Metformin 1000mg twice daily.,medical_history
 Childhood bronchial asthma with last severe exacerbation ten years ago.,medical_history
@@ -129,6 +169,46 @@ Known history of fibromyalgia managed with duloxetine and aquatic exercise.,medi
 History of intermittent claudication on walking more than 500 meters.,medical_history
 "Patient has a past history of Bell's palsy on the left side, fully recovered.",medical_history
 Family history significant for hypertrophic cardiomyopathy in older brother.,medical_history
+Past medical history significant for essential hypertension and hyperlipidemia diagnosed in 2012.,medical_history
+"Known Type 2 Diabetes Mellitus with peripheral neuropathy, managed on Metformin and Glimepiride.",medical_history
+History of chronic stable angina pectoris status post percutaneous coronary intervention with drug-eluting stent in 2017.,medical_history
+Past surgical history of laparoscopic cholecystectomy in 2015 without intraoperative complications.,medical_history
+Patient has a longstanding history of gastroesophageal reflux disease with grade B erosive esophagitis on prior EGD.,medical_history
+"Known history of primary hypothyroidism following partial thyroidectomy, maintained on Levothyroxine 100mcg daily.",medical_history
+"History of moderate persistent asthma with two past hospitalizations in adolescence, non-smoker.",medical_history
+Documented allergy to penicillin causing hives and facial swelling; avoids all beta-lactam antibiotics.,medical_history
+Family history is notable for coronary artery disease in father who suffered myocardial infarction at age fifty.,medical_history
+Past medical history of stage 3a chronic kidney disease with baseline serum creatinine of 1.4 mg/dL.,medical_history
+History of paroxysmal atrial fibrillation on chronic oral anticoagulation with Apixaban.,medical_history
+Underwent total abdominal hysterectomy and bilateral salpingo-oophorectomy for benign leiomyomas in 2014.,medical_history
+Patient has a history of major depressive disorder in partial remission on Sertraline 50mg daily.,medical_history
+Past surgical history of lumbar laminectomy and discectomy at L5-S1 performed in 2019.,medical_history
+History of deep vein thrombosis in the right femoral vein following an orthopedic procedure in 2016.,medical_history
+Known history of gouty arthritis with recurrent podagra flare-ups responsive to Colchicine.,medical_history
+Family history positive for maternal breast cancer diagnosed at postmenopausal age sixty-two.,medical_history
+Past medical history of severe plaque psoriasis treated intermittently with topical calcipotriene.,medical_history
+Patient has a past history of nephrolithiasis with spontaneous passage of a calcium oxalate stone in 2021.,medical_history
+Known history of benign prostatic hyperplasia with prior transurethral resection of prostate in 2020.,medical_history
+"History of chronic migraine headaches without aura, utilizing Rizatriptan for abortive therapy.",medical_history
+Past surgical history of left inguinal hernia repair with prosthetic mesh twelve years ago.,medical_history
+"Patient has a thirty pack-year history of cigarette smoking, achieved complete cessation four years ago.",medical_history
+History of non-alcoholic steatohepatitis diagnosed via percutaneous liver biopsy in 2018.,medical_history
+Family history significant for Type 1 diabetes in brother and celiac sprue in maternal aunt.,medical_history
+Known history of chronic obstructive pulmonary disease GOLD stage 2 on maintenance inhaler therapy.,medical_history
+Underwent right total knee arthroplasty in 2021 with good post-rehabilitation functional outcome.,medical_history
+Past medical history of generalized anxiety disorder managed with cognitive behavioral therapy and Escitalopram.,medical_history
+Patient has a documented history of Barrett's esophagus without dysplasia on screening endoscopy in 2022.,medical_history
+"History of iron deficiency anemia secondary to menorrhagia, resolved following intravenous ferric carboxymaltose.",medical_history
+"Past medical history of obstructive sleep apnea diagnosed on diagnostic polysomnography, uses nocturnal CPAP.",medical_history
+Family history reveals early cardiovascular death in paternal grandfather at age forty-eight.,medical_history
+Patient has a history of rheumatoid arthritis seropositive for RF and anti-CCP antibodies on Methotrexate.,medical_history
+Underwent bilateral myringotomy with tympanostomy tube placement during early childhood.,medical_history
+Past medical history of cervical intraepithelial neoplasia grade 1 with normal follow-up co-testing.,medical_history
+Known history of primary Raynaud's phenomenon affecting digits of both hands during cold exposure.,medical_history
+History of chronic venous insufficiency with bilateral lower extremity stasis dermatitis.,medical_history
+Patient has a remote history of treated latent tuberculosis with nine months of daily Isoniazid in 2008.,medical_history
+Past surgical history of right hemithyroidectomy for a benign follicular adenoma in 2016.,medical_history
+Family history notable for late-onset Parkinson's disease in father and essential tremor in mother.,medical_history
 Lungs are clear to auscultation bilaterally with vesicular breath sounds.,examination
 "Heart regular rate and rhythm with normal S1 and S2, no murmurs or rubs.",examination
 "Abdomen is soft, non-tender, and non-distended with active bowel sounds.",examination
@@ -194,6 +274,46 @@ No costovertebral angle tenderness elicited on gentle percussion bilaterally.,ex
 Auscultation over renal arteries reveals no evidence of vascular bruits.,examination
 Gross motor coordination and balance are intact on tandem walking.,examination
 Tongue protrudes midline without fasciculations or deviation.,examination
+"Vital signs demonstrate blood pressure 134/86 mmHg, heart rate 72 bpm, respiratory rate 16 bpm, SpO2 99%.",examination
+"Cardiovascular examination reveals regular rate and rhythm with normal S1 and S2, no systolic murmurs, rubs, or gallops.",examination
+Auscultation of the lungs reveals clear vesicular breath sounds bilaterally throughout all lung fields without wheezes or rales.,examination
+"Abdominal examination reveals a soft, non-tender, non-distended abdomen with normoactive bowel sounds in all four quadrants.",examination
+"Extremities demonstrate no peripheral cyanosis, clubbing, or pedal edema; dorsalis pedis pulses are 2+ bilaterally.",examination
+Neurological examination shows cranial nerves II through XII grossly intact with symmetric facial movements.,examination
+"Oropharynx is clear with moist mucous membranes, non-erythematous posterior pharynx, and no tonsillar exudate.",examination
+"Examination of the neck reveals a supple trachea midline with no jugular venous distention, bruits, or lymphadenopathy.",examination
+"Skin examination reveals no active rashes, petechiae, ecchymoses, or suspicious pigmented lesions across the trunk.",examination
+Musculoskeletal evaluation reveals full active and passive range of motion in bilateral upper and lower joints.,examination
+"Pupils are equal, round, and reactive to light and accommodation with normal extraocular muscle movements.",examination
+"Inspection of the tympanic membranes reveals intact, pearly gray landmarks bilaterally with normal cone of light.",examination
+"Abdominal palpation elicits no hepatosplenomegaly, costovertebral angle tenderness, or localized peritoneal rebound.",examination
+"Deep tendon reflexes are 2+ and symmetric at the biceps, brachioradialis, patellar, and Achilles tendons.",examination
+Right knee examination shows mild crepitus on passive flexion without palpable joint effusion or joint line tenderness.,examination
+Visual acuity is 20/20 in right eye and 20/25 in left eye with corrective lenses using Snellen chart.,examination
+"Gait evaluation demonstrates a steady, coordinated, narrow-based gait with intact tandem walking.",examination
+Fundoscopic examination demonstrates sharp optic disc margins without retinal hemorrhages or cotton wool spots.,examination
+"Thyroid examination reveals a normal sized, non-tender thyroid gland with smooth contours and no palpable nodules.",examination
+Chest wall expansion is symmetric bilaterally with normal tactile fremitus and resonant percussion notes.,examination
+"Sensory testing confirms preserved light touch, pinprick, and vibration sensation throughout bilateral distal extremities.",examination
+Manual muscle testing demonstrates 5/5 motor strength across proximal and distal muscle groups of all four limbs.,examination
+"Bilateral radial, posterior tibial, and dorsalis pedis pulses are palpable, synchronous, and equal bilaterally.",examination
+Cervical spine evaluation demonstrates painless active rotation to 80 degrees bilaterally without radicular symptoms.,examination
+Straight leg raise test is negative bilaterally at 85 degrees without radicular pain down either lower extremity.,examination
+"Right upper quadrant palpation elicits no tenderness, and Murphy's sign is negative on inspiration.",examination
+Evaluation of the pharynx demonstrates mild erythematous cobblestoning of the posterior mucosal wall without tonsillar hypertrophy.,examination
+Romberg test is negative with minimal postural sway noted with patient's eyes closed for thirty seconds.,examination
+Cardiovascular auscultation reveals a crisp physiologic split of S2 during deep inspiration with no audible murmurs.,examination
+Capillary refill time is brisk at less than two seconds across all fingernails and toenails.,examination
+Skin turgor is elastic and normal without signs of cutaneous dehydration or tenting on the forearm.,examination
+Left shoulder examination reveals preserved abduction and external rotation without painful impingement signs.,examination
+External ear examination shows normal pinnae and non-tender tragi with clear external auditory canals.,examination
+Rapid alternating movements and finger-to-nose dysmetria tests are executed smoothly and accurately.,examination
+Bilateral carotid artery auscultation reveals crisp upstrokes without audible vascular bruits.,examination
+Lumbar spine examination shows negative tenderness over spinous processes and full flexion reaching mid-shin level.,examination
+Anterior rhinoscopy shows mild mucosal edema and pale inferior turbinates with non-purulent secretions.,examination
+"Inspection of oral cavity shows normal dental hygiene, non-bleeding gingiva, and moist buccal mucosa.",examination
+"Calves are symmetric, non-tender, and non-erythematous with negative Homan's signs bilaterally.",examination
+"Digital rectal examination reveals normal sphincter tone, smooth non-tender prostate, and guaiac-negative brown stool.",examination
 Prescribe Amoxicillin 500mg orally three times daily for seven days.,treatment_plan
 Initiate Dextromethorphan cough syrup 10mL every eight hours as needed for dry cough.,treatment_plan
 "Advised abundant oral hydration, rest, and warm saline gargles three times daily.",treatment_plan
@@ -259,6 +379,46 @@ Order bilateral venous duplex ultrasound of lower extremities to exclude deep ve
 Advised using bedside cool mist humidifier during night hours to alleviate airway dryness.,treatment_plan
 Prescribe Baclofen 10mg three times daily as needed for acute muscular spasms.,treatment_plan
 Initiate referral to sleep medicine clinic for formal diagnostic polysomnography study.,treatment_plan
+Prescribe Pantoprazole 40mg delayed-release tablet once daily thirty minutes prior to breakfast for eight weeks.,treatment_plan
+Initiate Rosuvastatin 10mg orally once daily at bedtime for primary cardiovascular risk reduction.,treatment_plan
+Start Levothyroxine 50mcg orally once daily in the early morning on an empty stomach with a full glass of water.,treatment_plan
+"Prescribe Sertraline 25mg orally once daily for seven days, then titrate upward to 50mg daily.",treatment_plan
+Initiate Escitalopram 10mg orally once daily in the morning for generalized anxiety disorder.,treatment_plan
+Start Telmisartan 40mg orally once daily for essential hypertension and nephroprotection.,treatment_plan
+Prescribe Empagliflozin 10mg orally once daily in the morning with or without food for glycemic control.,treatment_plan
+Initiate Clindamycin 300mg orally four times daily for ten days for suspected skin and soft tissue infection.,treatment_plan
+Start Spironolactone 25mg orally once daily with morning breakfast for refractory hypertension.,treatment_plan
+Prescribe Furosemide 20mg orally once daily in the morning with monitoring of daily standing weights.,treatment_plan
+Initiate Diltiazem extended-release 120mg orally once daily for rate control and blood pressure management.,treatment_plan
+Start Glimepiride 1mg orally once daily immediately before the first main meal of the day.,treatment_plan
+"Prescribe Allopurinol 100mg orally once daily, titrating according to follow-up serum uric acid targets.",treatment_plan
+Initiate Ondansetron 4mg orally every eight hours as needed for symptomatic prevention of nausea.,treatment_plan
+"Order comprehensive metabolic panel, complete blood count, and glycated hemoglobin HbA1c.",treatment_plan
+Prescribe Amoxicillin-Clavulanate 875/125mg orally twice daily with meals for seven days.,treatment_plan
+Advise aggressive oral hydration with electrolyte-balanced fluids and strict resting for forty-eight hours.,treatment_plan
+Start Atorvastatin 40mg orally once daily in the evening for intensive lipid lowering therapy.,treatment_plan
+Prescribe Albuterol sulfate 90mcg per actuation inhaler two puffs every four hours as needed for wheezing.,treatment_plan
+Initiate Lisinopril 10mg orally once daily with baseline serum creatinine check in three weeks.,treatment_plan
+"Prescribe Metformin extended-release 500mg orally once daily with dinner, titrating weekly to 1000mg twice daily.",treatment_plan
+Recommend warm saltwater gargles four times daily and over-the-counter throat lozenges as needed.,treatment_plan
+Start Cetirizine 10mg orally once daily at bedtime for symptomatic relief of allergic rhinoconjunctivitis.,treatment_plan
+Prescribe Paracetamol 500mg orally every six hours as needed for mild to moderate musculoskeletal pain.,treatment_plan
+Order bilateral standing anteroposterior and lateral knee radiographs to assess joint space narrowing.,treatment_plan
+Initiate referral to certified physical therapy for knee quadriceps strengthening and gait training.,treatment_plan
+Prescribe Fluticasone propionate nasal spray 50mcg per actuation two sprays in each nostril daily.,treatment_plan
+Recommend dietary sodium restriction to less than two grams daily and adoption of the DASH diet.,treatment_plan
+"Order diagnostic fasting lipid panel, liver function enzymes, and thyroid stimulating hormone level.",treatment_plan
+Prescribe Doxycycline 100mg orally twice daily with food and a full glass of water for ten days.,treatment_plan
+Initiate referral to clinical dietitian for medical nutrition therapy and diabetic carbohydrate counting.,treatment_plan
+Start Omeprazole 20mg orally once daily twenty minutes before morning breakfast for acid reflux.,treatment_plan
+Prescribe Ciprofloxacin 500mg orally twice daily for seven days for uncomplicated urinary tract infection.,treatment_plan
+Administer annual quadrivalent influenza vaccination intramuscularly in the left deltoid today.,treatment_plan
+Initiate home blood pressure log with seated recordings twice daily upon waking and before sleep.,treatment_plan
+Prescribe Hydrochlorothiazide 12.5mg orally once daily in the morning for adjunct blood pressure control.,treatment_plan
+Order twelve-lead electrocardiogram in the office today to evaluate baseline cardiac rhythm and intervals.,treatment_plan
+Prescribe topical Mupirocin 2% ointment applied sparingly to affected cutaneous lesions three times daily.,treatment_plan
+Recommend smoking cessation resources and prescribe nicotine transdermal patch 21mg per twenty-four hours.,treatment_plan
+Initiate referral to ophthalmology for annual comprehensive dilated diabetic retinal screening exam.,treatment_plan
 Follow up in clinic in two weeks for blood pressure recheck and medication review.,follow_up
 Return immediately if fever exceeds 101 degrees Fahrenheit or shortness of breath worsens.,follow_up
 Repeat basic metabolic panel and HbA1c in clinic in three months.,follow_up
@@ -324,3 +484,43 @@ Call clinic promptly if you notice any new skin lesions with irregular borders o
 Return to clinic in two months for repeat serum TSH to assess levothyroxine dosage adequacy.,follow_up
 Follow up in four weeks for formal reassessment of sleep quality and insomnia symptoms.,follow_up
 Return immediately if you experience severe sudden shortness of breath or hemoptysis.,follow_up
+Follow up in clinic in two to three weeks for blood pressure recheck and tolerance assessment.,follow_up
+"Return to clinic immediately if you experience retrosternal chest pain, radiating left arm pain, or diaphoresis.",follow_up
+Schedule repeat serum basic metabolic panel and electrolyte profile in four weeks.,follow_up
+Follow up in three months for repeat glycated hemoglobin HbA1c and diabetic foot surveillance.,follow_up
+Return to urgent care or the emergency department if fever spikes above 102 degrees Fahrenheit or breathing worsens.,follow_up
+Schedule outpatient follow-up appointment in six to eight weeks to review titration of thyroid replacement.,follow_up
+"Call the clinic triage nurse if you develop persistent nausea, unexplained vomiting, or diffuse skin eruptions.",follow_up
+"Return to the office in two weeks for wound examination, incision inspection, and suture removal.",follow_up
+Schedule routine annual preventive physical examination and age-appropriate cancer screenings in twelve months.,follow_up
+Follow up with cardiology outpatient clinic in four weeks with written home blood pressure logs.,follow_up
+"Seek immediate emergency medical attention if you experience sudden numbness, facial drooping, or speech slurring.",follow_up
+Return to clinic in one week if productive cough fails to improve or if sputum turns rusty brown.,follow_up
+Schedule repeat fasting lipid panel in twelve weeks to assess therapeutic response to statin therapy.,follow_up
+Follow up with pulmonary specialist in four weeks to review diagnostic spirometry pulmonary function results.,follow_up
+"Return to clinic immediately if you develop black tarry stools, coffee-ground emesis, or hematochezia.",follow_up
+"Schedule follow-up visit in six weeks for repeat serum creatinine, potassium, and estimated GFR.",follow_up
+Follow up with gastroenterology clinic within six months for surveillance colonoscopy scheduling.,follow_up
+Call our office promptly if you experience bilateral lower extremity edema or sudden unexplained weight gain.,follow_up
+Return to clinic in four weeks to evaluate clinical response to physical therapy and adjust analgesic regimen.,follow_up
+"Seek prompt medical evaluation if joint swelling becomes erythematous, warm to touch, or acutely painful.",follow_up
+Follow up in clinic in two weeks to review the pending diagnostic bilateral mammogram and sonogram results.,follow_up
+Schedule repeat serum TSH in eight weeks following dose adjustment of daily levothyroxine therapy.,follow_up
+Return to urgent care if urinary symptoms recur or if flank pain with high-grade fevers develops.,follow_up
+Follow up in dermatology outpatient clinic in three months for full-body total skin examination.,follow_up
+Call the clinic immediately if home systolic blood pressure exceeds 180 mmHg or diastolic exceeds 110 mmHg.,follow_up
+Schedule follow-up in twelve weeks for routine chronic disease surveillance and medication refills.,follow_up
+"Return immediately if you experience severe shortness of breath, hemoptysis, or sudden unilateral calf swelling.",follow_up
+Follow up with orthopedics clinic in three weeks with weight-bearing radiograph imaging of the knee.,follow_up
+Seek emergency evaluation if you develop a severe thunderclap headache described as the worst headache of your life.,follow_up
+Return to clinic in ten to fourteen days if sinus pressure and nasal congestion do not resolve with medications.,follow_up
+Schedule follow-up visit in four weeks to assess sleep quality improvement with nocturnal CPAP therapy.,follow_up
+Call the physician on call if blood glucose drops below 70 mg/dL accompanied by cold sweats or shakiness.,follow_up
+Return to clinic in six weeks for repeat serum uric acid level check to confirm target below six milligrams per deciliter.,follow_up
+Follow up with neurology outpatient clinic in six weeks for reassessment of tremor severity and functional impact.,follow_up
+Schedule repeat complete blood count in two weeks to confirm resolution of leukocytosis and normal hemoglobin.,follow_up
+"Return immediately if you develop sudden vision loss, dark curtain over the eye, or severe ocular pain.",follow_up
+Follow up in clinic in one month with completed four-week headache symptom and trigger diary.,follow_up
+Call our office if you experience persistent muscle aches or dark tea-colored urine while taking statin.,follow_up
+Schedule routine dental prophylaxis and periodontal examination within the next ninety days.,follow_up
+Return to clinic in four weeks to assess mood stabilization and psychological response to pharmacotherapy.,follow_up

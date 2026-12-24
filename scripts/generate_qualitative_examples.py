@@ -16,6 +16,7 @@ if BACKEND_DIR not in sys.path:
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+# pyrefly: ignore [missing-import]
 from app.rewards.composite import CompositeRewardCalculator
 from ml.train_rl import ClinicalModelSimulator, load_dataset_split
 

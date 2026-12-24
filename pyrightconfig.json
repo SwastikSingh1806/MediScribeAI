@@ -1,0 +1,12 @@
+{
+  "include": [
+    "backend",
+    "scripts",
+    "ml"
+  ],
+  "extraPaths": [
+    "backend",
+    "."
+  ],
+  "typeCheckingMode": "basic"
+}

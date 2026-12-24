@@ -1,7 +1,7 @@
 import os
 import re
 import csv
-from typing import List, Dict, Any, Optional, Set, Tuple
+from typing import List, Dict, Any
 from app.ensemble.candidate import Candidate
 from app.ensemble.base import BaseExtractor
 
@@ -73,18 +73,26 @@ class RulesExtractor(BaseExtractor):
         "nasal congestion", "runny nose", "chest pain", "shortness of breath",
         "difficulty swallowing", "fatigue", "nausea", "vomiting", "diarrhea",
         "dizziness", "knee pain", "back pain", "palpitations", "itchy rash",
-        "wheezing", "sinus pressure", "body aches", "chills", "ear pain"
+        "wheezing", "sinus pressure", "body aches", "chills", "ear pain",
+        "epigastric burning", "bloating", "dyspnea", "exertional dyspnea", "orthopnea",
+        "resting tremor", "tremor", "pruritus", "vertigo", "photophobia",
+        "dysuria", "hematuria", "paresthesias", "tinnitus", "somnolence", "myalgias"
     ]
 
     COMMON_FINDINGS = [
         "lungs sound clear", "clear bilaterally", "wheezing bilaterally",
         "erythematous", "no facial swelling", "heart sounds normal s1 and s2",
-        "rhonchi", "crackles", "tenderness", "swelling"
+        "rhonchi", "crackles", "tenderness", "swelling",
+        "normoactive bowel sounds", "vesicular breath sounds", "cranial nerves intact",
+        "supple trachea", "crepitus", "2+ pulses", "brisk capillary refill",
+        "negative murphy's sign", "negative straight leg raise", "sclerae anicteric"
     ]
 
     COMMON_PLANS = [
         "rest and hydration", "drink warm liquids", "supportive care",
-        "return if symptoms worsen", "monitor blood pressure", "follow up in 2 weeks"
+        "return if symptoms worsen", "monitor blood pressure", "follow up in 2 weeks",
+        "dash diet", "sodium restriction", "elevate extremities", "cool mist humidifier",
+        "warm compress", "regular exercise", "monitor blood glucose", "oral rehydration"
     ]
 
     ALLERGY_MARKERS = ["allergic to", "allergy to", "hives from", "reaction to", "rash from"]

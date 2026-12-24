@@ -10,8 +10,8 @@
       "ml_extractor": 0.8
     },
     "auto_accept_threshold": 0.6,
-    "val_f1": 0.0491,
-    "val_precision": 0.0375,
+    "val_f1": 0.0474,
+    "val_precision": 0.0356,
     "val_recall": 0.0708
   }
 }

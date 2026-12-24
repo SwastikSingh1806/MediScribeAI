@@ -1,50 +1,80 @@
 sentence,label
-Initiate daily blood pressure log recording morning and evening seated measurements.,treatment_plan
-Bilateral femoral and popliteal pulses are easily palpable and symmetric.,examination
-Underwent elective laparoscopic cholecystectomy in October 2018.,medical_history
-History of chronic venous insufficiency in bilateral lower extremities.,medical_history
-Apply warm compress to the right eyelid for ten minutes three times daily.,treatment_plan
-History of benign prostatic hyperplasia on Tamsulosin 0.4mg at night.,medical_history
-Mild swelling and tenderness in the right wrist after lifting heavy box.,symptom
-Intermittent pain and clicking in the right temporomandibular joint.,symptom
-Return to urgent care or nearest emergency room if you develop severe retrosternal chest pain.,follow_up
-Return for blood pressure monitoring in four weeks; bring your written home blood pressure log.,follow_up
-Return to clinic in six weeks for repeat fasting lipid panel and liver enzyme evaluation.,follow_up
-"Diagnosed with major depressive disorder five years ago, currently stable.",medical_history
-Schedule repeat complete blood count in two weeks to confirm normalization of indices.,follow_up
-Persistent nasal congestion with clear rhinorrhea for five days.,symptom
-Capillary refill time is less than two seconds in bilateral nail beds.,examination
-Reports feeling hot and flushed with excessive facial perspiration.,symptom
-Past history of acute pancreatitis secondary to gallstones in 2020.,medical_history
-Fundoscopic examination reveals sharp optic disc margins and normal cup-to-disc ratio.,examination
-Sharp pleuritic chest pain that worsens on taking a deep inspiration.,symptom
-Schedule outpatient abdominal ultrasound and follow up with physician to review findings.,follow_up
-Dryness in mouth and persistent excessive thirst over the past week.,symptom
-Digital rectal examination reveals smooth non-tender prostate without hard nodules.,examination
-"Return immediately if you develop facial swelling, lip edema, or difficulty breathing.",follow_up
 Mild bilateral knee pain aggravated when walking down stairs.,symptom
-Intermittent sharp pelvic pain localized to the right adnexa.,symptom
-Recommend wearing supportive arch footwear and avoiding walking barefoot on hard floors.,treatment_plan
-Initiate Fluticasone propionate nasal spray two sprays in each nostril once daily.,treatment_plan
-Past medical history of pulmonary tuberculosis treated with full DOTS course.,medical_history
-"Order complete blood count, comprehensive metabolic panel, and fasting lipid profile.",treatment_plan
-Cardiovascular exam reveals intact peripheral pulses in radial and dorsalis pedis arteries.,examination
+External ear examination shows normal pinnae and non-tender tragi with clear external auditory canals.,examination
+Prescribe oral rehydration solution packets dissolved in one liter of boiled water.,treatment_plan
+Persistent watery diarrhea with four to five loose bowel movements today.,symptom
+Follow up with podiatry within two weeks for diabetic foot assessment and nail care.,follow_up
+"Oropharynx is clear with moist mucous membranes, non-erythematous posterior pharynx, and no tonsillar exudate.",examination
+Past history of acute pancreatitis secondary to gallstones in 2020.,medical_history
+Known chronic kidney disease stage 2 with baseline creatinine of 1.1 mg/dL.,medical_history
+Return in two weeks for repeat urine dipstick and culture if urinary symptoms fail to resolve.,follow_up
+Administer annual quadrivalent influenza vaccination intramuscularly in the left deltoid today.,treatment_plan
+Feeling breathless while lying flat in bed requiring two pillows.,symptom
+Follow up in clinic in two weeks to review the pending diagnostic bilateral mammogram and sonogram results.,follow_up
+Capillary refill time is less than two seconds in bilateral nail beds.,examination
+Re-evaluate symptoms in clinic if no clinical improvement within forty-eight hours.,follow_up
+Patient has a remote history of malaria resolved with chloroquine.,medical_history
+Order bilateral venous duplex ultrasound of lower extremities to exclude deep vein thrombosis.,treatment_plan
+Call our office if you experience persistent muscle aches or dark tea-colored urine while taking statin.,follow_up
+"Patient describes generalized fatigue, lethargy, muscle weakness, and unexplained cold intolerance for two months.",symptom
+Fundoscopic examination demonstrates sharp optic disc margins without retinal hemorrhages or cotton wool spots.,examination
+Prescribe Baclofen 10mg three times daily as needed for acute muscular spasms.,treatment_plan
+Prescribe Paracetamol 500mg orally every six hours as needed for mild to moderate musculoskeletal pain.,treatment_plan
+Prescribe Ciprofloxacin 500mg twice daily for seven days for uncomplicated urinary tract infection.,treatment_plan
+"Right lower quadrant is soft with no guarding, rebound, or rigidity.",examination
 "Abdomen is soft, non-tender, and non-distended with active bowel sounds.",examination
-Past surgical history of inguinal hernia repair with mesh ten years ago.,medical_history
-Complains of blurred vision when reading small print or computer screen.,symptom
-Reports persistent dry hacking cough and fatigue for four days.,symptom
-Follow up in clinic in six months for routine maintenance checkup and influenza vaccination.,follow_up
-"Call the office immediately if you develop sudden calf swelling, redness, or calf pain.",follow_up
-Start Rosuvastatin 10mg orally once daily for intensive atherogenic lipid lowering.,treatment_plan
-Uvula is midline with symmetric elevation of the soft palate on phonation.,examination
+Initiate Rosuvastatin 10mg orally once daily at bedtime for primary cardiovascular risk reduction.,treatment_plan
+Follow up in clinic in three months with updated home blood glucose diary.,follow_up
+Prescribe Chlorpheniramine 4mg every six hours as needed for acute allergic urticaria.,treatment_plan
+Schedule routine dental prophylaxis and periodontal examination within the next ninety days.,follow_up
+"Describes excessive daytime somnolence, morning headaches, and witnessed gasping episodes during sleep.",symptom
+Past surgical history of laparoscopic cholecystectomy in 2015 without intraoperative complications.,medical_history
+Documented allergy to penicillin causing hives and facial swelling; avoids all beta-lactam antibiotics.,medical_history
+Order twelve-lead electrocardiogram in the office today to evaluate baseline cardiac rhythm and intervals.,treatment_plan
+Start Omeprazole 20mg orally once daily twenty minutes before morning breakfast for acid reflux.,treatment_plan
+Initiate Diltiazem extended-release 120mg orally once daily for rate control and blood pressure management.,treatment_plan
+Return to clinic in four weeks to assess mood stabilization and psychological response to pharmacotherapy.,follow_up
+Reports progressive exertional dyspnea when walking uphill or climbing more than two flights of stairs.,symptom
+Known history of benign prostatic hyperplasia with prior transurethral resection of prostate in 2020.,medical_history
+Capillary refill time is brisk at less than two seconds across all fingernails and toenails.,examination
+Family history of early onset osteoporosis in mother and maternal aunts.,medical_history
+External auditory canals are non-erythematous without discharge.,examination
+Order glycated hemoglobin HbA1c and spot urine microalbumin to creatinine ratio.,treatment_plan
+Patient experiences severe throbbing migraine on the right temple.,symptom
+Lumbar spine examination shows negative tenderness over spinous processes and full flexion reaching mid-shin level.,examination
+History of deep vein thrombosis in the right femoral vein following an orthopedic procedure in 2016.,medical_history
 Advised using bedside cool mist humidifier during night hours to alleviate airway dryness.,treatment_plan
-Underwent total knee arthroplasty of the right knee three years ago.,medical_history
+Schedule routine annual wellness physical examination in twelve months.,follow_up
+Bilateral carotid artery auscultation reveals crisp upstrokes without audible vascular bruits.,examination
+Known history of chronic plaque psoriasis affecting extensor surfaces of elbows.,medical_history
+Past medical history of vitiligo localized to the bilateral forearms.,medical_history
+Return to urgent care if urinary symptoms recur or if flank pain with high-grade fevers develops.,follow_up
+Complains of discomfort in the throat with frequent throat clearing.,symptom
 Skin turgor is elastic and normal without signs of dehydration.,examination
-Auscultation of lung bases reveals minimal end-expiratory crackles that clear with cough.,examination
-Childhood bronchial asthma with last severe exacerbation ten years ago.,medical_history
-Oropharynx is clear with moist mucous membranes and normal uvular excursion.,examination
-Prescribe topical Mupirocin 2 percent ointment applied to superficial abrasion twice daily.,treatment_plan
-Schedule follow-up in six weeks for repeat serum creatinine and potassium monitoring.,follow_up
-Family history positive for premature coronary artery disease in father.,medical_history
-Start Famotidine 20mg orally twice daily for acid reduction.,treatment_plan
-Recommend regular moderate-intensity aerobic exercise for thirty minutes five days a week.,treatment_plan
+Follow up with nephrology clinic in two months for chronic kidney disease staging review.,follow_up
+Return to the office in four weeks for repeat cervical spine examination and physical therapy review.,follow_up
+Generalized pruritus without any visible skin eruptions.,symptom
+History of migraine headaches with visual aura since young adulthood.,medical_history
+Nausea and dizziness since yesterday evening with two episodes of emesis.,symptom
+Initiate Lisinopril 10mg orally once daily with baseline serum creatinine check in three weeks.,treatment_plan
+"Abdominal palpation reveals no hepatomegaly, splenomegaly, or palpable masses.",examination
+Unexplained weight loss of approximately five kilograms over two months.,symptom
+Complains of persistent burning retrosternal discomfort unresponsive to over-the-counter antacid calcium chews.,symptom
+History of chronic venous insufficiency in bilateral lower extremities.,medical_history
+Initiate referral to certified physical therapy for knee quadriceps strengthening and gait training.,treatment_plan
+"Thyroid examination reveals a normal sized, non-tender thyroid gland with smooth contours and no palpable nodules.",examination
+Schedule follow-up visit in one month to review response to new thyroid medication.,follow_up
+Pain and stiffness in the small joints of both hands in the morning.,symptom
+Underwent right total knee arthroplasty in 2021 with good post-rehabilitation functional outcome.,medical_history
+Straight leg raise test is negative bilaterally to 80 degrees.,examination
+Documented penicillin allergy causing diffuse cutaneous urticaria.,medical_history
+"Seek urgent medical evaluation if you develop unilateral facial droop, arm weakness, or slurred speech.",follow_up
+Known history of glaucoma managed with topical travoprost eye drops.,medical_history
+Gross motor coordination and balance are intact on tandem walking.,examination
+"Return to the office in two weeks for wound examination, incision inspection, and suture removal.",follow_up
+Digital rectal examination reveals smooth non-tender prostate without hard nodules.,examination
+Sudden onset of painful swelling in the first metatarsophalangeal joint.,symptom
+Patient describes sudden onset of painless floaters and brief flashes of light in the temporal visual field of left eye.,symptom
+Patient notes easy bruising on the arms without recalled trauma.,symptom
+Order bilateral diagnostic digital mammography and breast ultrasound evaluation.,treatment_plan
+"Known history of primary hypothyroidism following partial thyroidectomy, maintained on Levothyroxine 100mcg daily.",medical_history

@@ -12,7 +12,7 @@ import json
 import time
 import math
 import random
-from typing import Dict, Any, List, Set, Tuple
+from typing import Dict, Any, List, Set
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, ".."))
@@ -20,13 +20,19 @@ BACKEND_DIR = os.path.join(PROJECT_ROOT, "backend")
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from app.ensemble.candidate import Candidate
+# pyrefly: ignore [missing-import]
 from app.ensemble.rules_extractor import RulesExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.spacy_extractor import SpacyExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.llm_extractor import LLMExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.ml_extractor import MLExtractor
+# pyrefly: ignore [missing-import]
 from app.ensemble.combine import CandidateCombiner, CombinedCandidate, normalize_clinical_value
+# pyrefly: ignore [missing-import]
 from app.ensemble.verifier import VerifierGate
+# pyrefly: ignore [missing-import]
 from app.rewards.composite import CompositeRewardCalculator
 
 
@@ -319,7 +325,7 @@ def main():
 
     for name, _ in systems:
         runs = multi_seed_results[name]
-        agg = {"system": name}
+        agg: Dict[str, Any] = {"system": name}
         for k in metric_keys:
             vals = [r[k] for r in runs]
             mean_v = sum(vals) / len(vals)

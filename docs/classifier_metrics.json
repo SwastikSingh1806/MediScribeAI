@@ -4,10 +4,10 @@
     "framework": "scikit-learn v1.9.1",
     "python_version": "3.14.0",
     "random_seed": 42,
-    "training_data_sha256": "aa88738de625acda4a09ce94a0b4d5a21fb878a417fdbbceee6e1b42ab7a8ebb",
-    "training_samples": 227,
-    "validation_samples": 49,
-    "test_samples": 49,
+    "training_data_sha256": "5e43e89bbe64606cbce267d987298f031edc3f7be72b7ac8eec31757d7c62b42",
+    "training_samples": 367,
+    "validation_samples": 79,
+    "test_samples": 79,
     "classes": [
       "examination",
       "follow_up",
@@ -15,100 +15,100 @@
       "symptom",
       "treatment_plan"
     ],
-    "test_accuracy_pct": 89.8,
-    "test_macro_f1_pct": 89.97,
-    "cv_5fold_macro_f1_mean_pct": 87.11,
-    "cv_5fold_macro_f1_std_pct": 4.15,
-    "inference_latency_ms": 0.078,
-    "training_duration_ms": 53.89,
-    "timestamp": "2026-10-10T16:36:48.393357+00:00",
+    "test_accuracy_pct": 93.67,
+    "test_macro_f1_pct": 93.65,
+    "cv_5fold_macro_f1_mean_pct": 92.68,
+    "cv_5fold_macro_f1_std_pct": 3.48,
+    "inference_latency_ms": 0.03,
+    "training_duration_ms": 84.78,
+    "timestamp": "2026-10-24T14:06:49.943981+00:00",
     "disclaimer": "Trained on synthetic clinical consultation sentences. Real-world clinical dialogues may have lower accuracy."
   },
   "baseline_metrics": {
-    "test_accuracy": 89.79591836734694,
-    "test_macro_f1": 89.96638655462185,
-    "cv_5fold_mean": 87.10958070212345,
-    "cv_5fold_std": 4.150456198360404,
+    "test_accuracy": 93.67088607594937,
+    "test_macro_f1": 93.64718614718616,
+    "cv_5fold_mean": 92.67641735967655,
+    "cv_5fold_std": 3.4800697529513798,
     "per_class": {
       "examination": {
-        "precision": 0.8181818181818182,
-        "recall": 0.9,
-        "f1-score": 0.8571428571428571,
-        "support": 10.0
+        "precision": 0.9411764705882353,
+        "recall": 1.0,
+        "f1-score": 0.9696969696969697,
+        "support": 16.0
       },
       "follow_up": {
-        "precision": 0.9,
-        "recall": 0.9,
-        "f1-score": 0.9,
-        "support": 10.0
+        "precision": 0.875,
+        "recall": 0.875,
+        "f1-score": 0.875,
+        "support": 16.0
       },
       "medical_history": {
         "precision": 1.0,
         "recall": 1.0,
         "f1-score": 1.0,
-        "support": 10.0
+        "support": 16.0
       },
       "symptom": {
-        "precision": 0.8,
-        "recall": 0.8,
-        "f1-score": 0.8,
-        "support": 10.0
+        "precision": 0.8823529411764706,
+        "recall": 0.9375,
+        "f1-score": 0.9090909090909091,
+        "support": 16.0
       },
       "treatment_plan": {
         "precision": 1.0,
-        "recall": 0.8888888888888888,
-        "f1-score": 0.9411764705882353,
-        "support": 9.0
+        "recall": 0.8666666666666667,
+        "f1-score": 0.9285714285714286,
+        "support": 15.0
       },
-      "accuracy": 0.8979591836734694,
+      "accuracy": 0.9367088607594937,
       "macro avg": {
-        "precision": 0.9036363636363637,
-        "recall": 0.8977777777777778,
-        "f1-score": 0.8996638655462185,
-        "support": 49.0
+        "precision": 0.9397058823529413,
+        "recall": 0.9358333333333334,
+        "f1-score": 0.9364718614718616,
+        "support": 79.0
       },
       "weighted avg": {
-        "precision": 0.9016697588126159,
-        "recall": 0.8979591836734694,
-        "f1-score": 0.8988166695249528,
-        "support": 49.0
+        "precision": 0.9389426656738646,
+        "recall": 0.9367088607594937,
+        "f1-score": 0.9365718669516139,
+        "support": 79.0
       }
     },
     "confusion_matrix": [
       [
-        9,
+        16,
         0,
         0,
-        1,
+        0,
         0
       ],
       [
         0,
-        9,
+        14,
         0,
-        1,
+        2,
         0
       ],
       [
         0,
         0,
-        10,
+        16,
         0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        15,
         0
       ],
       [
         1,
         1,
         0,
-        8,
-        0
-      ],
-      [
-        1,
         0,
-        0,
-        0,
-        8
+        13
       ]
     ],
     "classes": [
@@ -121,32 +121,32 @@
   },
   "neural_network_comparison": {
     "architecture": "TF-IDF + MLPClassifier (100-neuron hidden layer, ReLU, Adam)",
-    "test_accuracy": 73.46938775510205,
-    "test_macro_f1": 69.72234935163996,
-    "training_duration_ms": 1239.25,
-    "inference_latency_ms": 0.075
+    "test_accuracy": 81.0126582278481,
+    "test_macro_f1": 80.6857142857143,
+    "training_duration_ms": 905.05,
+    "inference_latency_ms": 0.037
   },
   "misclassified_examples": [
     {
-      "sentence": "Mild swelling and tenderness in the right wrist after lifting heavy box.",
-      "true_label": "symptom",
+      "sentence": "Order bilateral venous duplex ultrasound of lower extremities to exclude deep vein thrombosis.",
+      "true_label": "treatment_plan",
       "predicted_label": "examination",
-      "confidence_pct": 29.3,
-      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'examination' due to overlapping clinical terminology."
+      "confidence_pct": 30.8,
+      "clinical_analysis": "Ambiguous boundary between 'treatment_plan' and 'examination' due to overlapping clinical terminology."
     },
     {
-      "sentence": "Persistent nasal congestion with clear rhinorrhea for five days.",
-      "true_label": "symptom",
-      "predicted_label": "follow_up",
-      "confidence_pct": 22.7,
-      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'follow_up' due to overlapping clinical terminology."
+      "sentence": "Right lower quadrant is soft with no guarding, rebound, or rigidity.",
+      "true_label": "examination",
+      "predicted_label": "symptom",
+      "confidence_pct": 30.1,
+      "clinical_analysis": "Ambiguous boundary between 'examination' and 'symptom' due to overlapping clinical terminology."
     },
     {
-      "sentence": "Dryness in mouth and persistent excessive thirst over the past week.",
-      "true_label": "symptom",
-      "predicted_label": "medical_history",
-      "confidence_pct": 25.5,
-      "clinical_analysis": "Ambiguous boundary between 'symptom' and 'medical_history' due to overlapping clinical terminology."
+      "sentence": "Documented allergy to penicillin causing hives and facial swelling; avoids all beta-lactam antibiotics.",
+      "true_label": "medical_history",
+      "predicted_label": "symptom",
+      "confidence_pct": 26.3,
+      "clinical_analysis": "Ambiguous boundary between 'medical_history' and 'symptom' due to overlapping clinical terminology."
     }
   ]
 }

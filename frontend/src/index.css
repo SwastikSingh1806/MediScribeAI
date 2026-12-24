@@ -1,13 +1,224 @@
 @import "tailwindcss";
 
-:root {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  color-scheme: light dark;
+@layer base {
+  :root,
+  :root.dark {
+    /* Premium Futuristic Medical SaaS Palette: Deep Navy & Obsidian */
+    --surface-bg: #030712;
+    --surface-card: #080e21;
+    --surface-raised: #0f172a;
+    --surface-hover: #1e293b;
+    --surface-border: rgba(99, 102, 241, 0.16);
+    --surface-border-subtle: rgba(255, 255, 255, 0.07);
+
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-subtle: #64748b;
+
+    /* Accents: Electric Blue, Violet, Cyan */
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-subtle: rgba(59, 130, 246, 0.15);
+    --accent-border: rgba(96, 165, 250, 0.35);
+
+    --accent-violet: #8b5cf6;
+    --accent-violet-glow: rgba(139, 92, 246, 0.25);
+    --accent-cyan: #06b6d4;
+    --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+
+    --status-success: #10b981;
+    --status-success-bg: rgba(16, 185, 129, 0.12);
+    --status-success-border: rgba(16, 185, 129, 0.3);
+
+    --status-warning: #f59e0b;
+    --status-warning-bg: rgba(245, 158, 11, 0.12);
+    --status-warning-border: rgba(245, 158, 11, 0.3);
+
+    --status-danger: #ef4444;
+    --status-danger-bg: rgba(239, 68, 68, 0.12);
+    --status-danger-border: rgba(239, 68, 68, 0.3);
+
+    color-scheme: dark;
+  }
+
+  :root.light {
+    --surface-bg: #060b18;
+    --surface-card: #091228;
+    --surface-raised: #101c38;
+    --surface-hover: #1a294d;
+    --surface-border: rgba(99, 102, 241, 0.2);
+    --surface-border-subtle: rgba(255, 255, 255, 0.08);
+
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-subtle: #64748b;
+
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-subtle: rgba(59, 130, 246, 0.15);
+    --accent-border: rgba(96, 165, 250, 0.35);
+
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--surface-bg);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-color: #0b1120;
-  color: #f1f5f9;
+/* =========================================================================
+   3D Glassmorphism, Floating Depth & Futuristic Medical SaaS Accents
+   ========================================================================= */
+
+/* Translucent Frosted Glass Panel */
+.glass-panel {
+  background: rgba(8, 14, 33, 0.65);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.55),
+              0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+/* 3D Elevated Glass Card with Specular Top Highlight */
+.glass-card-3d {
+  position: relative;
+  background: linear-gradient(135deg, rgba(13, 22, 48, 0.75) 0%, rgba(7, 12, 28, 0.65) 100%);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 16px 40px -10px rgba(0, 3, 15, 0.65),
+              0 1px 0 0 rgba(255, 255, 255, 0.1) inset;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card-3d:hover {
+  transform: translateY(-2px);
+  border-color: rgba(139, 92, 246, 0.35);
+  border-top-color: rgba(167, 139, 250, 0.5);
+  box-shadow: 0 22px 50px -10px rgba(0, 3, 20, 0.75),
+              0 0 25px -4px rgba(124, 58, 237, 0.22),
+              0 1px 0 0 rgba(255, 255, 255, 0.15) inset;
+}
+
+/* Ambient Glowing Borders */
+.glow-border-purple {
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: 0 0 20px -2px rgba(139, 92, 246, 0.18);
+}
+
+.glow-border-cyan {
+  border: 1px solid rgba(6, 182, 212, 0.28);
+  box-shadow: 0 0 20px -2px rgba(6, 182, 212, 0.18);
+}
+
+.glow-border-blue {
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  box-shadow: 0 0 20px -2px rgba(59, 130, 246, 0.18);
+}
+
+/* Futuristic Ambient Light Orb Animations */
+@keyframes pulse-subtle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 8s ease-in-out infinite;
+}
+
+/* Subtle High-Tech Matrix Medical Grid Pattern */
+.bg-tech-grid {
+  background-image: 
+    linear-gradient(to right, rgba(99, 102, 241, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Accessibility: Touch target sizes & Focus rings */
+button, input, select, textarea, a {
+  min-height: 40px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #8b5cf6 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.4) !important;
+}
+
+/* Accessibility: Prefers Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Typography Utility Classes adhering to Type Scale */
+.type-display {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.type-title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.type-headline {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.type-body {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.type-caption {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal scrolling without scrollbar clutter */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

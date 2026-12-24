@@ -98,22 +98,36 @@ The MediScribe AI REST API runs under the `/api/v1` prefix. All endpoints enforc
 
 | Method | Endpoint | Access | Description |
 |---|---|:---:|---|
-| `GET` | `/encounters/{id}/prescriptions` | Doctor | Gets extracted prescription items with safety flags. |
-| `POST` | `/prescriptions/{id}/approve` | Doctor Only | Doctor signs prescription order. Requires explicit acknowledgment if warnings exist. |
+| `GET` | `/encounters/{id}/prescriptions` | Doctor | Gets extracted prescription items with safety flags and DDI interactions. |
+| `POST` | `/encounters/{id}/check-ddi` | Doctor | Performs real-time DDI check on a proposed list of medications and dosages. |
+| `POST` | `/prescriptions/{id}/approve` | Doctor Only | Doctor signs prescription order. Requires explicit acknowledgment or >=10 char typed clinical override if contraindicated/major warnings exist. |
 
 ---
 
-## 7. Document OCR & Image Enhancement
+## 7. Document OCR, Image Enhancement & Longitudinal Lab Trends
 
 | Method | Endpoint | Access | Description |
 |---|---|:---:|---|
-| `POST` | `/documents` | Doctor | Uploads medical document image (`.png`, `.jpg`). |
-| `POST` | `/documents/{id}/extract-text` | Doctor | Runs OpenCV DIP pipeline & OCR extraction. |
+| `POST` | `/documents` | Doctor | Uploads medical document image (`.png`, `.jpg`, `.pdf`). |
+| `POST` | `/documents/{id}/extract-text` | Doctor | Runs OpenCV DIP pipeline, OCR extraction, and regex lab report parsing. |
 | `POST` | `/documents/{id}/verify` | Doctor | Doctor attests to extracted text before chart attachment. |
+| `GET` | `/documents/patients/{patient_id}/lab-trends` | Doctor | Aggregates longitudinal lab values (HbA1c, Glucose, Creatinine, Cholesterol, etc.) with delta/% change and critical panic alert flags. |
 
 ---
 
-## 8. Machine Learning & Audit Logs
+## 8. Clinical Intelligence, Billing & Interoperability
+
+| Method | Endpoint | Access | Description |
+|---|---|:---:|---|
+| `GET` | `/encounters/{id}/billing-codes` | Doctor | Analyzes encounter text to suggest matched ICD-10 diagnostic codes and AMA 2021/2023 CPT E&M level with MDM scoring. |
+| `POST` | `/encounters/{id}/billing-codes/confirm` | Doctor Only | Records physician-confirmed ICD-10 and CPT codes, updating encounter summary and logging an immutable audit event. |
+| `GET` | `/encounters/{id}/export/fhir` | Doctor | Exports the consultation encounter as a standard HL7 FHIR R4 Document Bundle (JSON). |
+| `GET` | `/doctor/macros` | Doctor | Retrieves list of available clinical shorthand dot-phrases (`.htn`, `.dm2`, `.normexam`, etc.). |
+| `POST` | `/doctor/macros/expand` | Doctor | Expands shorthand macro triggers into full clinical narratives. |
+
+---
+
+## 9. Machine Learning & Audit Logs
 
 | Method | Endpoint | Access | Description |
 |---|---|:---:|---|

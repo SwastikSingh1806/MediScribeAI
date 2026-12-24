@@ -14,7 +14,7 @@ def test_recording_rejected_without_patient_consent(client, doctor_token):
         headers={"Authorization": f"Bearer {doctor_token}"},
         files={"file": ("consultation.wav", fake_audio, "audio/wav")}
     )
-    assert res.status_code == 400
+    assert res.status_code == 409
     assert "consent has not been granted" in res.json()["detail"].lower()
 
 

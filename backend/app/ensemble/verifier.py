@@ -1,13 +1,12 @@
 import os
 import re
 import csv
-from typing import List, Dict, Any, Optional, Tuple, Set
+from typing import List, Dict, Any, Optional, Tuple
 from dataclasses import dataclass, field
 
 from app.ensemble.candidate import Candidate
 from app.ensemble.combine import CombinedCandidate
 from app.services.clinical_extraction import (
-    ClinicalExtractor,
     ClinicalItem,
     ExtractedPrescriptionItem,
     StructuredClinicalNoteExtraction

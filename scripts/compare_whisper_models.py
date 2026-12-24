@@ -3,7 +3,7 @@ import sys
 import time
 import psutil
 import jiwer
-from typing import Dict, Any, List
+from typing import Dict, Any
 
 # Synthetic clinical audio evaluation set
 SYNTHETIC_EVAL_SAMPLES = [

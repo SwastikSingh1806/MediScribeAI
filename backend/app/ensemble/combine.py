@@ -1,6 +1,6 @@
 import re
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional, Set, Tuple, Literal
+from typing import List, Dict, Any, Optional, Tuple, Literal
 
 from app.ensemble.candidate import Candidate, CandidateKind, SpeakerRole
 from app.ensemble.calibrate import get_confidence_calibrator

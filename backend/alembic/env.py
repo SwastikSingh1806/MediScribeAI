@@ -45,10 +45,20 @@ def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section, {})
     configuration["sqlalchemy.url"] = settings.DATABASE_URL
 
+    connect_args = {}
+    if "postgresql" in settings.DATABASE_URL:
+        connect_args = {
+            "options": f"-csearch_path={settings.DB_SCHEMA},public",
+            "connect_timeout": 15
+        }
+        if settings.is_supabase_db or "sslmode=require" in settings.DATABASE_URL:
+            connect_args["sslmode"] = "require"
+
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:

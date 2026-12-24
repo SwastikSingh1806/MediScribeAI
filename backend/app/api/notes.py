@@ -8,17 +8,35 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from pydantic import BaseModel
 
-from app.core.config import settings
 from app.db.session import get_db
-from app.db.models import Encounter, Transcript, ClinicalNote, Prescription, PrescriptionItem, Patient, User, AudioAsset
+from app.db.models import Encounter, Transcript, ClinicalNote, Prescription, PrescriptionItem, Patient, User, AudioAsset, Document
 from app.schemas.clinical_note import ClinicalNoteResponse, ClinicalNoteUpdate
 from app.core.security import get_current_user, record_audit, require_role, check_rate_limit
 from app.services.transcription import get_transcription_service
 from app.services.summarization import get_summarization_service
 from app.services.pdf_export import PDFExportService
+from app.services.export_utils import export_live_conversation, export_llm_summary
+from app.services.billing_coder import BillingCoderService
+from app.services.fhir_exporter import FHIRExporterService
+from app.services.doctor_macros import DoctorMacroService
 from app.workers.tasks import create_job, update_job, get_job
 
 router = APIRouter(tags=["Clinical Notes & Transcripts"])
+
+
+class SummarizeEncounterRequest(BaseModel):
+    provider: Optional[str] = None
+    model: Optional[str] = None
+
+
+class ConfirmBillingRequest(BaseModel):
+    selected_icd10: List[Dict[str, Any]]
+    selected_cpt: Dict[str, Any]
+    doctor_notes: Optional[str] = None
+
+
+class MacroExpandRequest(BaseModel):
+    text: str
 
 
 def calculate_note_integrity_hash(note: ClinicalNote) -> str:
@@ -103,6 +121,9 @@ def start_transcription_job(
             )
             task_db.add(transcript)
             task_db.commit()
+
+            # Auto-export conversation and prompt if enabled
+            export_live_conversation(enc_id, transcript, task_db)
 
             update_job(jid, status="completed", progress=100, result={"transcript_id": str(transcript.id), "version": new_version})
         except Exception as e:
@@ -201,6 +222,9 @@ def update_transcript(
     db.add(new_transcript)
     db.commit()
 
+    # Auto-export updated conversation and prompt if enabled
+    export_live_conversation(encounter_id, new_transcript, db)
+
     record_audit(
         db=db,
         user=current_user,
@@ -216,6 +240,53 @@ def update_transcript(
         "version": new_version,
         "raw_text": new_transcript.raw_text,
         "segments": new_transcript.segments_json
+    }
+
+
+@router.post("/encounters/{encounter_id}/export-conversation")
+def trigger_export_conversation(
+    encounter_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Manually triggers exporting the current encounter's conversation transcript
+    and LLM prompt template to the outputs folder.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    transcript = db.query(Transcript).filter(
+        Transcript.encounter_id == encounter_id,
+        Transcript.is_current == True
+    ).first()
+
+    if not transcript:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No transcript available to export")
+
+    res = export_live_conversation(encounter_id, transcript, db)
+    if not res:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to export conversation")
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="EXPORT_CONVERSATION_TO_OUTPUTS",
+        resource_type="TRANSCRIPT",
+        resource_id=str(transcript.id),
+        request=request,
+        details={"paths": res}
+    )
+
+    return {
+        "status": "success",
+        "message": "Conversation and LLM prompt exported successfully to outputs folder",
+        "files": res
     }
 
 
@@ -378,6 +449,11 @@ def generate_clinical_notes(
     db.commit()
     db.refresh(clinical_note)
 
+    try:
+        export_llm_summary(encounter_id, clinical_note, extracted, db)
+    except Exception:
+        pass
+
     record_audit(
         db=db,
         user=current_user,
@@ -389,6 +465,164 @@ def generate_clinical_notes(
     )
 
     return ClinicalNoteResponse.model_validate(clinical_note)
+
+
+@router.get("/ai/providers")
+def get_ai_providers(current_user: User = Depends(get_current_user)):
+    """Returns list of supported and active AI/LLM providers."""
+    from app.services.llm_service import LLMService
+    from app.core.config import settings
+    return {
+        "active_provider": getattr(settings, "LLM_PROVIDER", "openai").lower().strip(),
+        "active_model": getattr(settings, "LLM_MODEL", "gpt-4o-mini"),
+        "providers": LLMService.get_supported_providers()
+    }
+
+
+@router.post("/encounters/{encounter_id}/summarize")
+@router.post("/encounters/{encounter_id}/summarize-transcript")
+def summarize_encounter_with_llm(
+    encounter_id: uuid.UUID,
+    payload: Optional[SummarizeEncounterRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Summarizes doctor-patient conversation/transcript using LLM.
+    Generates an executive consultation narrative summary AND grounded clinical SOAP note.
+    """
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"ai_summarize:{ip}", max_requests=30, window_seconds=60)
+
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    # NON-NEGOTIABLE RULE 5: Consent must be granted
+    if encounter.consent_status != "granted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Consent must be 'granted' before recording or processing starts."
+        )
+
+    transcript = db.query(Transcript).filter(
+        Transcript.encounter_id == encounter_id,
+        Transcript.is_current == True
+    ).first()
+
+    segments = transcript.segments_json if transcript else []
+    patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
+
+    req_provider = payload.provider if payload else None
+    req_model = payload.model if payload else None
+
+    from app.services.llm_service import get_llm_service
+    llm_svc = get_llm_service()
+    patient_name = f"{patient.first_name} {patient.last_name}".strip() if (patient and getattr(patient, "first_name", None)) else None
+    extracted = llm_svc.summarize_transcript(
+        segments=segments,
+        patient_allergies=patient.known_allergies if patient else None,
+        patient_name=patient_name,
+        provider=req_provider,
+        model=req_model
+    )
+
+    # Save note draft (Version increment)
+    latest_note = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).first()
+    note_version = (latest_note.version + 1) if latest_note else 1
+    is_mock = transcript.is_mock if transcript else False
+
+    clinical_note = ClinicalNote(
+        id=uuid.uuid4(),
+        encounter_id=encounter_id,
+        version=note_version,
+        status="draft",
+        is_mock=is_mock,
+        chief_complaint=extracted.chief_complaint.value if extracted.chief_complaint else None,
+        history_of_present_illness=extracted.history_of_present_illness.value if extracted.history_of_present_illness else None,
+        medical_history=extracted.medical_history.value if extracted.medical_history else None,
+        allergies=extracted.allergies.value if extracted.allergies else None,
+        current_medications=extracted.current_medications.value if extracted.current_medications else None,
+        examination_findings=extracted.examination_findings.value if extracted.examination_findings else None,
+        assessment=extracted.assessment.value if extracted.assessment else None,
+        treatment_plan=extracted.treatment_plan.value if extracted.treatment_plan else None,
+        follow_up=extracted.follow_up.value if extracted.follow_up else None,
+        summary_json=extracted.model_dump()
+    )
+    db.add(clinical_note)
+
+    # Create prescription draft
+    latest_rx = db.query(Prescription).filter(Prescription.encounter_id == encounter_id).order_by(Prescription.version.desc()).first()
+    rx_version = (latest_rx.version + 1) if latest_rx else 1
+
+    prescription = Prescription(
+        id=uuid.uuid4(),
+        encounter_id=encounter_id,
+        version=rx_version,
+        status="draft",
+        is_mock=is_mock,
+        notes="AI-generated prescription draft from consultation plan"
+    )
+    db.add(prescription)
+
+    for rx_item in extracted.prescriptions:
+        item_row = PrescriptionItem(
+            id=uuid.uuid4(),
+            prescription_id=prescription.id,
+            medicine_name=rx_item.medicine_name,
+            strength=rx_item.strength,
+            dose=rx_item.dose,
+            route=rx_item.route,
+            frequency=rx_item.frequency,
+            duration=rx_item.duration,
+            quantity=rx_item.quantity,
+            instructions=rx_item.instructions,
+            has_missing_fields=rx_item.has_missing_fields,
+            missing_fields_flag=rx_item.missing_fields_flag,
+            source_segment_ids=rx_item.source_segment_ids,
+            source_segment_id=rx_item.source_segment_id,
+            exact_quote=rx_item.exact_quote,
+            start_time=rx_item.start_time,
+            end_time=rx_item.end_time,
+            status=rx_item.status,
+            confidence=rx_item.confidence
+        )
+        db.add(item_row)
+
+    db.commit()
+    db.refresh(clinical_note)
+
+    try:
+        export_llm_summary(encounter_id, clinical_note, extracted, db)
+    except Exception:
+        pass
+
+    prov_used = extracted.provider_info.get("provider") if extracted.provider_info else None
+    mod_used = extracted.provider_info.get("model") if extracted.provider_info else None
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="SUMMARIZE_CONVERSATION_LLM",
+        resource_type="CLINICAL_NOTE",
+        resource_id=str(clinical_note.id),
+        request=request,
+        details={
+            "version": note_version,
+            "provider": prov_used,
+            "model": mod_used
+        }
+    )
+
+    return {
+        "note": ClinicalNoteResponse.model_validate(clinical_note),
+        "conversation_summary": extracted.conversation_summary,
+        "provider_info": extracted.provider_info
+    }
 
 
 @router.get("/encounters/{encounter_id}/notes", response_model=List[ClinicalNoteResponse])
@@ -597,6 +831,13 @@ def approve_clinical_note(
         request=request,
         details={"version": note.version, "approved_by": str(current_user.id), "integrity_hash": note.integrity_hash}
     )
+
+    # Active Learning & HITL: Capture doctor revision feedback & DPO pair
+    try:
+        from app.services.active_learning import capture_doctor_feedback_if_enabled
+        capture_doctor_feedback_if_enabled(db=db, note=note, doctor_id=current_user.id)
+    except Exception as al_err:
+        logger.warning(f"Active learning feedback logging skipped: {al_err}")
 
     return ClinicalNoteResponse.model_validate(note)
 
@@ -929,5 +1170,253 @@ def create_follow_up_reminders(
         "encounter_id": str(encounter_id),
         "reminders_created": len(reminders),
         "reminders": reminders
+    }
+
+
+# =========================================================================
+# ADVANCED CLINICAL BILLING & CODING (ICD-10-CM & AMA CPT MDM SUGGESTER)
+# =========================================================================
+
+@router.get("/encounters/{encounter_id}/billing-codes")
+def get_suggested_billing_codes(
+    encounter_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Automated ICD-10-CM and AMA CPT E&M Billing Code Suggester.
+    Evaluates clinical note sections, prescription management, and diagnostic data
+    to produce compliant coding recommendations with Medical Decision Making (MDM) scoring.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    note = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).first()
+    if not note:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No clinical note found for this encounter")
+
+    # Count prescription items
+    rx = db.query(Prescription).filter(Prescription.encounter_id == encounter_id).order_by(Prescription.version.desc()).first()
+    rx_count = len(rx.items) if rx and rx.items else 0
+
+    # Check for laboratory or imaging reports
+    doc_count = db.query(Document).filter(Document.patient_id == encounter.patient_id).count()
+
+    note_dict = {
+        "chief_complaint": note.chief_complaint,
+        "history_of_present_illness": note.history_of_present_illness,
+        "examination_findings": note.examination_findings,
+        "assessment": note.assessment,
+        "treatment_plan": note.treatment_plan
+    }
+
+    billing_analysis = BillingCoderService.analyze_encounter_billing(
+        note_dict=note_dict,
+        prescription_count=rx_count,
+        has_lab_or_imaging=doc_count > 0,
+        is_new_patient=False
+    )
+
+    confirmed_billing = None
+    if note.summary_json and isinstance(note.summary_json, dict):
+        confirmed_billing = note.summary_json.get("confirmed_billing")
+
+    return {
+        "encounter_id": str(encounter_id),
+        "note_id": str(note.id),
+        "note_status": note.status,
+        "is_confirmed": bool(confirmed_billing),
+        "confirmed_billing": confirmed_billing,
+        "analysis": billing_analysis.model_dump()
+    }
+
+
+@router.post("/encounters/{encounter_id}/billing-codes/confirm")
+def confirm_billing_codes(
+    encounter_id: uuid.UUID,
+    payload: ConfirmBillingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["doctor"])),
+    request: Request = None
+):
+    """
+    Attending physician confirmation and sign-off on ICD-10 diagnostic codes and CPT billing codes.
+    Persists confirmed codes to the clinical record and writes an immutable audit log.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden: Only attending doctor can confirm billing")
+
+    note = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).first()
+    if not note:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No clinical note found to attach billing")
+
+    summary = dict(note.summary_json or {})
+    summary["confirmed_billing"] = {
+        "confirmed_at": datetime.now(timezone.utc).isoformat(),
+        "confirmed_by_id": str(current_user.id),
+        "confirmed_by_name": current_user.full_name,
+        "selected_icd10": payload.selected_icd10,
+        "selected_cpt": payload.selected_cpt,
+        "doctor_notes": payload.doctor_notes
+    }
+    note.summary_json = summary
+    flag_modified(note, "summary_json")
+    db.commit()
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="CONFIRM_BILLING_CODES",
+        resource_type="CLINICAL_NOTE",
+        resource_id=str(note.id),
+        request=request,
+        details={
+            "cpt_code": payload.selected_cpt.get("cpt_code"),
+            "icd10_codes": [c.get("code") for c in payload.selected_icd10]
+        }
+    )
+
+    return {
+        "status": "success",
+        "message": "Billing codes confirmed and saved to patient record.",
+        "confirmed_billing": summary["confirmed_billing"]
+    }
+
+
+# =========================================================================
+# HL7 FHIR R4 INTEROPERABILITY EXPORT
+# =========================================================================
+
+@router.get("/encounters/{encounter_id}/export/fhir")
+def export_encounter_to_fhir(
+    encounter_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    request: Request = None
+):
+    """
+    Exports the consultation encounter to a verified HL7 FHIR R4 JSON document bundle.
+    Contains FHIR Composition, Patient, Practitioner, Encounter, Condition, MedicationRequest,
+    and Observation resources.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+
+    if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
+    doctor = db.query(User).filter(User.id == encounter.doctor_id).first()
+    note = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == encounter_id).order_by(ClinicalNote.version.desc()).first()
+    rx = db.query(Prescription).filter(Prescription.encounter_id == encounter_id).order_by(Prescription.version.desc()).first()
+
+    # Get confirmed billing or run auto-suggester
+    icd_list = []
+    cpt_info = None
+    if note:
+        if note.summary_json and "confirmed_billing" in note.summary_json:
+            cb = note.summary_json["confirmed_billing"]
+            icd_list = cb.get("selected_icd10", [])
+            cpt_info = cb.get("selected_cpt")
+        else:
+            sug = BillingCoderService.analyze_encounter_billing(
+                note_dict={
+                    "chief_complaint": note.chief_complaint,
+                    "assessment": note.assessment,
+                    "treatment_plan": note.treatment_plan
+                },
+                prescription_count=len(rx.items) if rx and rx.items else 0
+            )
+            icd_list = [c.model_dump() for c in sug.icd10_suggestions]
+            cpt_info = sug.cpt_suggestion.model_dump()
+
+    # Gather lab observations
+    docs = db.query(Document).filter(Document.patient_id == patient.id).all()
+    lab_obs = []
+    for d in docs:
+        if d.summary_json and "exact_metrics" in d.summary_json:
+            for m in d.summary_json["exact_metrics"]:
+                lab_obs.append({
+                    "test_name": m.get("metric_name", m.get("test_name")),
+                    "value": m.get("numeric_value", m.get("value")),
+                    "unit": m.get("unit", ""),
+                    "flag": "HIGH" if m.get("is_out_of_range") else "NORMAL"
+                })
+
+    bundle = FHIRExporterService.generate_fhir_bundle(
+        encounter=encounter,
+        patient=patient,
+        doctor=doctor,
+        clinical_note=note,
+        prescription_items=rx.items if rx else [],
+        lab_tests=lab_obs,
+        icd10_codes=icd_list,
+        cpt_code=cpt_info
+    )
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="EXPORT_HL7_FHIR_R4",
+        resource_type="ENCOUNTER",
+        resource_id=str(encounter_id),
+        request=request,
+        details={"bundle_id": bundle.get("id"), "resources_count": bundle.get("total")}
+    )
+
+    bundle_json_str = json.dumps(bundle, indent=2)
+    filename = f"fhir_bundle_{encounter_id}.json"
+
+    return Response(
+        content=bundle_json_str,
+        media_type="application/fhir+json",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}"
+        }
+    )
+
+
+# =========================================================================
+# CLINICAL DOT-PHRASES & DOCTOR MACROS
+# =========================================================================
+
+@router.get("/doctor/macros")
+def list_doctor_macros(
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Returns clinical macros and dot-phrases (.htn, .dm2, .normexam, etc.)
+    available for clinical note generation.
+    """
+    macros = DoctorMacroService.get_macros_for_doctor(str(current_user.id))
+    return {
+        "doctor_id": str(current_user.id),
+        "total_macros": len(macros),
+        "macros": macros
+    }
+
+
+@router.post("/doctor/macros/expand")
+def expand_doctor_macros(
+    payload: MacroExpandRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Expands dot-phrases within note text.
+    """
+    expanded = DoctorMacroService.expand_text_macros(payload.text)
+    return {
+        "original_text": payload.text,
+        "expanded_text": expanded,
+        "has_expanded": expanded != payload.text
     }
 

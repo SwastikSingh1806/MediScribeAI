@@ -18,10 +18,18 @@
 
 ---
 
-## 2. Technology Stack
+## 2. Technology Stack & Key Modules
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Web Speech API (TTS)
 - **Backend**: Python 3.14 / 3.11, FastAPI, SQLAlchemy 2, Pydantic v2, `pydantic-settings`, direct `bcrypt`, `python-jose`
+- **Clinical Intelligence**:
+  - **Billing Suggester**: ICD-10-CM diagnostic catalog + AMA 2021/2023 CPT E&M MDM calculation (99212–99215 / 99202–99205).
+  - **DDI Safety**: Curated real-time drug-drug interaction matrix with blocking contraindications and mandatory doctor typed overrides.
+  - **Interoperability**: Standard HL7 FHIR Release 4 JSON document bundle exporter.
+  - **Longitudinal Lab Tracking**: Multi-visit biomarker trending (HbA1c, Glucose, Creatinine, Cholesterol) with interactive SVG charts and critical panic value detection.
+  - **Doctor Macros**: Shorthand dot-phrase expansions (`.htn`, `.dm2`, `.normexam`, etc.).
+  - **Accessible TTS Summary**: Browser SpeechSynthesis player in English, Hindi, and Kannada.
+- **LLM Summarization Engines**: Google Gemini (Gemini 2.0 / 1.5 Flash), Groq (Llama 3.3 70B), OpenAI (GPT-4o / GPT-4o-mini), Ollama (Offline Local), and Deterministic Mock Fallback
 - **Database**: PostgreSQL (schema `mediscribe`), UUID primary keys, versioning constraints
 - **DIP & Machine Learning**: OpenCV (`cv2`), `scikit-learn` (TF-IDF + Logistic Regression), `pytesseract`, `jiwer`, `reportlab`
 
@@ -30,14 +38,16 @@
 ## 3. Quickstart Windows Setup (PowerShell)
 
 ### Step 1: Clone & Configure Environment
+
 ```powershell
-cd "c:\Users\Swast\Desktop\Real-Time Math"
+cd "c:\Users\Swast\Desktop\MediScribe AI"
 
 # Backend configuration
 Copy-Item backend\.env.example backend\.env
 ```
 
 ### Step 2: Database Initialization & Seeding
+
 ```powershell
 python -c "
 import psycopg2
@@ -53,24 +63,33 @@ conn.close()
 "
 ```
 
-### Step 3: Run Automated Test Suite (All 27 Tests)
+### Step 3: Run Automated Test Suite (154 Backend + 29 Frontend Tests)
+
 ```powershell
+# Run the complete verification pipeline (Pytest, Vitest, Linter, Build, DB)
+powershell scripts/verify.ps1
+
+# Or run backend pytest suite individually (154 tests)
 python -m pytest backend/tests/ -v
 ```
 
 ### Step 4: Start Backend API Server
+
 ```powershell
 cd backend
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
 *API available at `http://127.0.0.1:8000/docs` (Swagger UI).*
 
 ### Step 5: Start Frontend Dev Server (Separate Terminal)
+
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
+
 *Frontend available at `http://localhost:5173`.*
 
 ---
@@ -78,7 +97,7 @@ npm run dev
 ## 4. Synthetic Demo Accounts
 
 | Role | Name | Email | Password | Purpose |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | **Primary Doctor** | Dr. Sarah Chen, MD | `doctor@mediscribe.local` | `Doctor123!` | Manages 5 synthetic patients, records, and approves notes |
 | **Doctor B** | Dr. James Smith, MD | `dr.smith@mediscribe.local` | `Doctor123!` | Verifies patient isolation (cannot access Dr. Chen's patients) |
 | **Administrator** | Clinical Admin | `admin@mediscribe.local` | `Admin123!` | System monitoring and viewing `audit_logs` |
@@ -87,7 +106,7 @@ npm run dev
 
 ## 5. Empirical Evaluation Results
 
-From [docs/evaluation.md](file:///c:/Users/Swast/Desktop/Real-Time%20Math/docs/evaluation.md):
+From [docs/evaluation.md](file:///c:/Users/Swast/Desktop/MediScribe%20AI/docs/evaluation.md):
 
 - **Speech Transcription**: **0.00% WER** on studio acoustics; **7.41% WER** under ambient clinic background chatter.
 - **OpenCV DIP Preprocessing**: Character Error Rate dropped from **12.32% (Raw Photo)** to **0.00% (Post-DIP)** with **94.5% word confidence**.

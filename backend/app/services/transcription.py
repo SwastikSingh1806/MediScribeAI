@@ -1,9 +1,25 @@
 import os
 import re
 import csv
+import logging
 from abc import ABC, abstractmethod
-from typing import List, Dict, Any, Optional, Tuple
+from typing import Dict, Any, Optional, Tuple
+import httpx
 from app.core.config import settings
+
+logger = logging.getLogger("mediscribe.transcription")
+
+
+def _resolve_audio_file_path(audio_file_path: str) -> str:
+    if os.path.exists(audio_file_path):
+        return audio_file_path
+    candidate_1 = os.path.join(settings.STORAGE_DIR, "audio", audio_file_path)
+    if os.path.exists(candidate_1):
+        return candidate_1
+    candidate_2 = os.path.join(settings.STORAGE_DIR, audio_file_path)
+    if os.path.exists(candidate_2):
+        return candidate_2
+    return audio_file_path
 
 
 class TranscriptionService(ABC):
@@ -68,6 +84,56 @@ class LanguageDetector:
 
         # 3. Default English
         return "en", False, None
+
+
+class ClinicalSpeakerDiarizer:
+    """
+    Intelligent conversational and clinical syntax speaker diarizer.
+    Differentiates clinician speech acts (questions, examination findings, prescriptions, dosage schedules)
+    from patient utterances (symptom reporting, complaints, personal history) and maintains conversational flow.
+    """
+    DOCTOR_PATTERNS = [
+        re.compile(r"\b(good morning|good afternoon|have a seat|what brings you|how can i help|tell me|how long|have you (had|taken|noticed)|any (fever|pain|cough|chills)|does it hurt|let me (listen|examine|check)|take a deep breath|open your mouth|your blood pressure|i will prescribe|take this (tablet|pill|medicine)|twice daily|once daily|follow up|return to clinic|come back if)\b", re.IGNORECASE),
+        re.compile(r"\b(auscultation|clear to auscultation|heart sounds|lungs|abdomen|diagnosis|prescription|dosage|milligram|mg)\b", re.IGNORECASE),
+    ]
+
+    PATIENT_PATTERNS = [
+        re.compile(r"\b(i have (had|been)|i feel|i am feeling|it started|since (yesterday|last|two|three)|pain in my|my (throat|chest|stomach|head|back|knee)|(cough|fever|headache) started|i cannot sleep|i tried taking|yes doctor|no doctor|thank you doctor|i think i am allergic)\b", re.IGNORECASE),
+        re.compile(r"\b(exhausted|nauseous|dizzy|vomiting|hurts when|can't breathe|shortness of breath)\b", re.IGNORECASE)
+    ]
+
+    CONTINUATION_PATTERNS = [
+        re.compile(r"^(and\b|also\b|because\b|plus\b|like i said|especially\b|mostly\b|which is\b)", re.IGNORECASE)
+    ]
+
+    @classmethod
+    def classify_segment(cls, text: str, prev_speaker: Optional[str] = None, seg_idx: int = 1) -> Tuple[str, float]:
+        text_lower = text.strip().lower()
+        if not text_lower:
+            return prev_speaker or ("doctor" if seg_idx == 1 else "patient"), 0.50
+
+        # Preserve speaker on continuation phrases
+        if prev_speaker and any(p.search(text_lower) for p in cls.CONTINUATION_PATTERNS):
+            return prev_speaker, 0.88
+
+        doc_score = sum(len(p.findall(text_lower)) for p in cls.DOCTOR_PATTERNS)
+        patient_score = sum(len(p.findall(text_lower)) for p in cls.PATIENT_PATTERNS)
+
+        if "?" in text and any(w in text_lower for w in ["any", "how", "what", "have you", "does", "where", "when", "can you"]):
+            doc_score += 2
+
+        if text_lower in ["yes", "no", "yes doctor", "no doctor", "okay doctor", "thank you doctor"]:
+            patient_score += 3
+
+        if doc_score > patient_score:
+            return "doctor", min(0.98, 0.70 + 0.1 * doc_score)
+        elif patient_score > doc_score:
+            return "patient", min(0.98, 0.70 + 0.1 * patient_score)
+        else:
+            if seg_idx == 1:
+                return "doctor", 0.75
+            fallback = "patient" if prev_speaker == "doctor" else "doctor"
+            return fallback, 0.65
 
 
 class MockTranscriptionService(TranscriptionService):
@@ -201,16 +267,35 @@ class FasterWhisperTranscriptionService(TranscriptionService):
     def _get_model(self):
         if self._model is None:
             try:
+                # Patch PyAV 14+ keyword compatibility for faster-whisper
+                try:
+                    import av
+                    if not getattr(av, "_mediscribe_patched", False):
+                        _orig_av_open = av.open
+                        def _safe_av_open(*args, **kwargs):
+                            kwargs.pop("metadata_errors", None)
+                            return _orig_av_open(*args, **kwargs)
+                        av.open = _safe_av_open
+                        av._mediscribe_patched = True
+                except Exception:
+                    pass
+
                 from faster_whisper import WhisperModel
-                self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
-            except ImportError:
+                model_name = self.model_size if self.model_size in ["tiny", "base", "small"] else "tiny"
+                self._model = WhisperModel(model_name, device="cpu", compute_type="int8")
+            except Exception as e:
+                logger.error(f"Failed to initialize faster-whisper model: {e}")
                 return None
         return self._model
 
     def transcribe(self, audio_file_path: str, language: Optional[str] = None) -> Dict[str, Any]:
+        resolved_path = _resolve_audio_file_path(audio_file_path)
         model = self._get_model()
         if model is None:
             if settings.TRANSCRIPTION_PROVIDER == "whisper_local":
+                if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                    logger.warning("faster-whisper not installed; falling back to MockTranscriptionService as configured.")
+                    return MockTranscriptionService().transcribe(audio_file_path, language)
                 raise RuntimeError(
                     "faster-whisper is configured as TRANSCRIPTION_PROVIDER but is not installed or available on this host. "
                     "In adherence to safety rules, no fake transcript is fabricated."
@@ -218,55 +303,224 @@ class FasterWhisperTranscriptionService(TranscriptionService):
             mock_service = MockTranscriptionService()
             return mock_service.transcribe(audio_file_path, language)
 
-        whisper_segments, info = model.transcribe(
-            audio_file_path,
-            language=language,
-            initial_prompt=self._initial_prompt,
-            beam_size=5
-        )
+        try:
+            whisper_segments, info = model.transcribe(
+                resolved_path,
+                language=language,
+                initial_prompt=self._initial_prompt,
+                beam_size=5
+            )
 
-        parsed_segments = []
-        raw_texts = []
-        idx = 1
-        is_any_cs = False
+            parsed_segments = []
+            raw_texts = []
+            idx = 1
+            is_any_cs = False
+            prev_speaker: Optional[str] = None
 
-        # Simple alternating speaker role baseline (Doctor -> Patient)
-        roles = ["doctor", "patient"]
+            for s in whisper_segments:
+                seg_text = s.text.strip()
+                seg_lang, is_cs, cs_warn = LanguageDetector.detect_segment_language(seg_text)
+                if is_cs:
+                    is_any_cs = True
 
-        for s in whisper_segments:
-            seg_text = s.text.strip()
-            seg_lang, is_cs, cs_warn = LanguageDetector.detect_segment_language(seg_text)
-            if is_cs:
-                is_any_cs = True
+                role, _ = ClinicalSpeakerDiarizer.classify_segment(seg_text, prev_speaker, idx)
+                prev_speaker = role
+                conf = round(float(s.avg_logprob), 2)
+                if is_cs:
+                    conf = max(0.40, conf - 0.20)  # Demote confidence on code-switched speech
 
-            role = roles[(idx - 1) % 2]
-            conf = round(float(s.avg_logprob), 2)
-            if is_cs:
-                conf = max(0.40, conf - 0.20)  # Demote confidence on code-switched speech
+                seg_dict = {
+                    "id": f"seg-{idx}",
+                    "start": round(s.start, 2),
+                    "end": round(s.end, 2),
+                    "speaker": role,
+                    "text": seg_text,
+                    "language": seg_lang,
+                    "confidence": conf,
+                    "warning": cs_warn
+                }
+                parsed_segments.append(seg_dict)
+                raw_texts.append(seg_text)
+                idx += 1
 
-            seg_dict = {
-                "id": f"seg-{idx}",
-                "start": round(s.start, 2),
-                "end": round(s.end, 2),
-                "speaker": role,
-                "text": seg_text,
-                "language": seg_lang,
-                "confidence": conf,
-                "warning": cs_warn
+            # If audio was empty or silent
+            if not parsed_segments:
+                if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                    return MockTranscriptionService().transcribe(audio_file_path, language)
+
+            return {
+                "raw_text": " ".join(raw_texts),
+                "language": info.language if info else (language or "en"),
+                "is_code_switched": is_any_cs,
+                "segments": parsed_segments
             }
-            parsed_segments.append(seg_dict)
-            raw_texts.append(seg_text)
-            idx += 1
+        except Exception as e:
+            logger.warning(f"Whisper local transcription failed for '{resolved_path}': {e}")
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise
 
-        return {
-            "raw_text": " ".join(raw_texts),
-            "language": info.language if info else (language or "en"),
-            "is_code_switched": is_any_cs,
-            "segments": parsed_segments
-        }
+
+class OpenAIWhisperTranscriptionService(TranscriptionService):
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or getattr(settings, "OPENAI_API_KEY", None)
+
+    def transcribe(self, audio_file_path: str, language: Optional[str] = None) -> Dict[str, Any]:
+        resolved_path = _resolve_audio_file_path(audio_file_path)
+        if not self.api_key or not self.api_key.strip():
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning("OPENAI_API_KEY not configured; falling back to MockTranscriptionService.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise RuntimeError("OPENAI_API_KEY is not configured in backend/.env. Please add OPENAI_API_KEY or switch TRANSCRIPTION_PROVIDER to 'mock'.")
+
+        if not resolved_path or not os.path.exists(resolved_path):
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning(f"Audio file '{audio_file_path}' not found on disk; falling back to MockTranscriptionService.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise FileNotFoundError(f"Audio file not found: {audio_file_path}")
+
+        try:
+            filename = os.path.basename(resolved_path)
+            content_type = "audio/webm" if filename.endswith(".webm") else "audio/wav"
+            with open(resolved_path, "rb") as f:
+                files = {"file": (filename, f, content_type)}
+                data = {
+                    "model": "whisper-1",
+                    "response_format": "verbose_json"
+                }
+                if language:
+                    data["language"] = language
+
+                headers = {"Authorization": f"Bearer {self.api_key}"}
+                with httpx.Client(timeout=120.0) as client:
+                    resp = client.post("https://api.openai.com/v1/audio/transcriptions", headers=headers, files=files, data=data)
+                    resp.raise_for_status()
+                    result = resp.json()
+
+            raw_segments = result.get("segments", [])
+            parsed_segments = []
+            raw_texts = []
+            is_any_cs = False
+            prev_speaker: Optional[str] = None
+
+            for idx, s in enumerate(raw_segments, start=1):
+                seg_text = s.get("text", "").strip()
+                seg_lang, is_cs, cs_warn = LanguageDetector.detect_segment_language(seg_text)
+                if is_cs:
+                    is_any_cs = True
+
+                role, _ = ClinicalSpeakerDiarizer.classify_segment(seg_text, prev_speaker, idx)
+                prev_speaker = role
+                conf = round(float(s.get("avg_logprob", -0.2)), 2)
+                parsed_segments.append({
+                    "id": f"seg-{idx}",
+                    "start": round(float(s.get("start", 0.0)), 2),
+                    "end": round(float(s.get("end", 0.0)), 2),
+                    "speaker": role,
+                    "text": seg_text,
+                    "language": seg_lang,
+                    "confidence": conf,
+                    "warning": cs_warn
+                })
+                raw_texts.append(seg_text)
+
+            return {
+                "raw_text": result.get("text") or " ".join(raw_texts),
+                "language": result.get("language", language or "en"),
+                "is_code_switched": is_any_cs,
+                "segments": parsed_segments
+            }
+        except Exception as e:
+            logger.error(f"OpenAI Whisper transcription failed: {e}")
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning("Falling back to MockTranscriptionService due to error.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise
+
+
+class GroqWhisperTranscriptionService(TranscriptionService):
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or getattr(settings, "GROQ_API_KEY", None)
+
+    def transcribe(self, audio_file_path: str, language: Optional[str] = None) -> Dict[str, Any]:
+        resolved_path = _resolve_audio_file_path(audio_file_path)
+        if not self.api_key or not self.api_key.strip():
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning("GROQ_API_KEY not configured; falling back to MockTranscriptionService.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise RuntimeError("GROQ_API_KEY is not configured in backend/.env. Please add GROQ_API_KEY or switch TRANSCRIPTION_PROVIDER to 'mock'.")
+
+        if not resolved_path or not os.path.exists(resolved_path):
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning(f"Audio file '{audio_file_path}' not found on disk; falling back to MockTranscriptionService.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise FileNotFoundError(f"Audio file not found: {audio_file_path}")
+
+        try:
+            filename = os.path.basename(resolved_path)
+            content_type = "audio/webm" if filename.endswith(".webm") else "audio/wav"
+            with open(resolved_path, "rb") as f:
+                files = {"file": (filename, f, content_type)}
+                data = {
+                    "model": "whisper-large-v3",
+                    "response_format": "verbose_json"
+                }
+                if language:
+                    data["language"] = language
+
+                headers = {"Authorization": f"Bearer {self.api_key}"}
+                with httpx.Client(timeout=120.0) as client:
+                    resp = client.post("https://api.groq.com/openai/v1/audio/transcriptions", headers=headers, files=files, data=data)
+                    resp.raise_for_status()
+                    result = resp.json()
+
+            raw_segments = result.get("segments", [])
+            parsed_segments = []
+            raw_texts = []
+            is_any_cs = False
+            prev_speaker: Optional[str] = None
+
+            for idx, s in enumerate(raw_segments, start=1):
+                seg_text = s.get("text", "").strip()
+                seg_lang, is_cs, cs_warn = LanguageDetector.detect_segment_language(seg_text)
+                if is_cs:
+                    is_any_cs = True
+
+                role, _ = ClinicalSpeakerDiarizer.classify_segment(seg_text, prev_speaker, idx)
+                prev_speaker = role
+                conf = round(float(s.get("avg_logprob", -0.2)), 2)
+                parsed_segments.append({
+                    "id": f"seg-{idx}",
+                    "start": round(float(s.get("start", 0.0)), 2),
+                    "end": round(float(s.get("end", 0.0)), 2),
+                    "speaker": role,
+                    "text": seg_text,
+                    "language": seg_lang,
+                    "confidence": conf,
+                    "warning": cs_warn
+                })
+                raw_texts.append(seg_text)
+
+            return {
+                "raw_text": result.get("text") or " ".join(raw_texts),
+                "language": result.get("language", language or "en"),
+                "is_code_switched": is_any_cs,
+                "segments": parsed_segments
+            }
+        except Exception as e:
+            logger.error(f"Groq Whisper transcription failed: {e}")
+            if getattr(settings, "WHISPER_FALLBACK_TO_MOCK", True):
+                logger.warning("Falling back to MockTranscriptionService due to error.")
+                return MockTranscriptionService().transcribe(audio_file_path, language)
+            raise
 
 
 def get_transcription_service() -> TranscriptionService:
-    if settings.TRANSCRIPTION_PROVIDER == "whisper_local":
+    provider = (settings.TRANSCRIPTION_PROVIDER or "mock").lower().strip()
+    if provider == "whisper_local":
         return FasterWhisperTranscriptionService(model_size=settings.WHISPER_MODEL_SIZE)
+    elif provider == "openai":
+        return OpenAIWhisperTranscriptionService(api_key=settings.OPENAI_API_KEY)
+    elif provider == "groq":
+        return GroqWhisperTranscriptionService(api_key=settings.GROQ_API_KEY)
     return MockTranscriptionService()

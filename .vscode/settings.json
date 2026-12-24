@@ -2,5 +2,18 @@
   "files.associations": {
     "*.sql": "pgsql"
   },
-  "mssql.intelliSense.enableIntelliSense": false
+  "mssql.intelliSense.enableIntelliSense": false,
+  "python.envFile": "${workspaceFolder}/.env",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/backend",
+    "${workspaceFolder}",
+    "./backend",
+    "backend"
+  ],
+  "python.autoComplete.extraPaths": [
+    "${workspaceFolder}/backend",
+    "${workspaceFolder}",
+    "./backend",
+    "backend"
+  ]
 }

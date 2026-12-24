@@ -1,8 +1,7 @@
 import os
-import json
 import logging
 import numpy as np
-from typing import List, Dict, Any, Tuple, Optional
+from typing import List, Dict
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import MultinomialNB

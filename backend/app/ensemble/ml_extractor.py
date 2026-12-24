@@ -45,7 +45,7 @@ class MLExtractor(BaseExtractor):
 
         if category in ("symptom", "chief_complaint", "medical_history", "history"):
             symptom_patterns = [
-                r"\b(sore throat|nasal congestion|chest pain|dry cough|cough|fever|headache|fatigue|knee pain|joint locking|stiffness|palpitations|rash|wheezing|ear pain|sinus pressure)\b"
+                r"\b(sore throat|nasal congestion|chest pain|dry cough|cough|fever|headache|fatigue|knee pain|joint locking|stiffness|palpitations|rash|wheezing|ear pain|sinus pressure|epigastric burning|bloating|dyspnea|exertional dyspnea|orthopnea|resting tremor|tremor|pruritus|vertigo|photophobia|dysuria|hematuria|paresthesias|tinnitus|somnolence|myalgias)\b"
             ]
             for pat in symptom_patterns:
                 for m in re.finditer(pat, lower):
@@ -60,7 +60,7 @@ class MLExtractor(BaseExtractor):
 
         elif category in ("medication", "prescription"):
             med_patterns = [
-                r"\b(amoxicillin|augmentin|azithromycin|ciprofloxacin|dextromethorphan|ibuprofen|paracetamol|metformin|lisinopril|naproxen|cetirizine|prednisone|albuterol)\b"
+                r"\b(amoxicillin|augmentin|azithromycin|ciprofloxacin|dextromethorphan|ibuprofen|paracetamol|metformin|lisinopril|naproxen|cetirizine|prednisone|albuterol|pantoprazole|rosuvastatin|atorvastatin|levothyroxine|sertraline|escitalopram|telmisartan|empagliflozin|clindamycin|spironolactone|furosemide|diltiazem|glimepiride|allopurinol|ondansetron)\b"
             ]
             for pat in med_patterns:
                 for m in re.finditer(pat, lower):
@@ -72,7 +72,7 @@ class MLExtractor(BaseExtractor):
 
         elif category in ("examination", "finding"):
             finding_patterns = [
-                r"\b(lungs sound clear bilaterally|lungs sound clear|heart sounds normal s1 and s2|erythematous|no facial swelling)\b"
+                r"\b(lungs sound clear bilaterally|lungs sound clear|heart sounds normal s1 and s2|erythematous|no facial swelling|normoactive bowel sounds|vesicular breath sounds|crepitus)\b"
             ]
             for pat in finding_patterns:
                 for m in re.finditer(pat, lower):
@@ -80,7 +80,7 @@ class MLExtractor(BaseExtractor):
 
         elif category in ("plan", "treatment", "treatment_plan", "follow_up"):
             plan_patterns = [
-                r"\b(rest and hydration|drink warm liquids|supportive care|return if symptoms worsen|follow up in 2 weeks)\b"
+                r"\b(rest and hydration|drink warm liquids|supportive care|return if symptoms worsen|follow up in 2 weeks|dash diet|sodium restriction)\b"
             ]
             for pat in plan_patterns:
                 for m in re.finditer(pat, lower):
@@ -88,7 +88,7 @@ class MLExtractor(BaseExtractor):
 
             # Also check if prescriptions are mentioned in treatment plan segments
             med_patterns = [
-                r"\b(amoxicillin|augmentin|azithromycin|ciprofloxacin|dextromethorphan|ibuprofen|paracetamol|metformin|lisinopril|naproxen|cetirizine|prednisone|albuterol)\b"
+                r"\b(amoxicillin|augmentin|azithromycin|ciprofloxacin|dextromethorphan|ibuprofen|paracetamol|metformin|lisinopril|naproxen|cetirizine|prednisone|albuterol|pantoprazole|rosuvastatin|atorvastatin|levothyroxine|sertraline|escitalopram|telmisartan|empagliflozin|clindamycin|spironolactone|furosemide|diltiazem|glimepiride|allopurinol|ondansetron)\b"
             ]
             for pat in med_patterns:
                 for m in re.finditer(pat, lower):
