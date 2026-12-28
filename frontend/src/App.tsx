@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { AuthProvider, useAuth } from "./store/authContext";
 import { ThemeProvider } from "./store/themeContext";
 import { ToastContainer } from "./components/Toast";
@@ -6,6 +6,8 @@ import { Sidebar, type NavTab } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { NewConsultationModal } from "./components/NewConsultationModal";
 import { LoginPage } from "./pages/LoginPage";
+import { RoleSelectionPage } from "./pages/RoleSelectionPage";
+import { PatientLoginPage } from "./pages/PatientLoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ConsultationRoomPage } from "./pages/ConsultationRoomPage";
 import { PatientSearchPage } from "./pages/PatientSearchPage";
@@ -17,13 +19,37 @@ import { PatientPortalPage } from "./pages/PatientPortalPage";
 import { AnimatePresence, motion } from "framer-motion";
 import { ClinicalErrorBoundary } from "./components/ClinicalErrorBoundary";
 
+function normalizePath(path: string): string {
+  if (!path || path === "/") return "/";
+  return path.replace(/\/+$/, "") || "/";
+}
+
 const MainLayout: React.FC = () => {
 
   const { user, isLoading } = useAuth();
+  const [pathname, setPathname] = useState<string>(() =>
+    normalizePath(window.location.pathname)
+  );
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isNewConsultationOpen, setIsNewConsultationOpen] = useState(false);
+
+  const navigate = useCallback((nextPath: string) => {
+    const clean = normalizePath(nextPath);
+    if (window.location.pathname !== clean) {
+      window.history.pushState({}, "", clean);
+    }
+    setPathname(clean);
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setPathname(normalizePath(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   if (isLoading) {
     return (
@@ -36,11 +62,58 @@ const MainLayout: React.FC = () => {
     );
   }
 
+  // Dedicated unauthenticated portal routes (accessible even before login)
   if (!user) {
+    if (pathname === "/login") {
+      return (
+        <>
+          <ToastContainer />
+          <RoleSelectionPage onNavigate={navigate} />
+        </>
+      );
+    }
+    if (pathname === "/doctor/login") {
+      return (
+        <>
+          <ToastContainer />
+          <LoginPage
+            key="doctor-login"
+            portalMode="doctor"
+            onBack={() => navigate("/login")}
+            onAuthenticated={() => navigate("/")}
+          />
+        </>
+      );
+    }
+    if (pathname === "/admin/login") {
+      return (
+        <>
+          <ToastContainer />
+          <LoginPage
+            key="admin-login"
+            portalMode="admin"
+            onBack={() => navigate("/login")}
+            onAuthenticated={() => navigate("/")}
+          />
+        </>
+      );
+    }
+    if (pathname === "/patient/login") {
+      return (
+        <>
+          <ToastContainer />
+          <PatientLoginPage onBack={() => navigate("/login")} />
+        </>
+      );
+    }
     return (
       <>
         <ToastContainer />
-        <LoginPage />
+        <LoginPage
+          key="default-login"
+          onOpenRoleSelect={() => navigate("/login")}
+          onAuthenticated={() => navigate("/")}
+        />
       </>
     );
   }

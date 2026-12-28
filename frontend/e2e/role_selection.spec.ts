@@ -1,0 +1,73 @@
+import { test, expect } from '@playwright/test';
+
+test.describe('Role Selection Page (/login)', () => {
+  test('renders three interactive portal cards and routes cleanly', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+
+    // Brand heading
+    await expect(page.getByRole('heading', { name: 'MediScribe AI' })).toBeVisible();
+
+    // Doctor Portal Card
+    await expect(page.getByRole('heading', { name: 'Doctor Portal' })).toBeVisible();
+    await expect(
+      page.getByText('Manage consultations, generate AI clinical notes, review prescriptions, and access patient records.')
+    ).toBeVisible();
+    const doctorLink = page.getByRole('link', { name: /Doctor Login/i });
+    await expect(doctorLink).toHaveAttribute('href', '/doctor/login');
+
+    // Patient Portal Card
+    await expect(page.getByRole('heading', { name: 'Patient Portal' })).toBeVisible();
+    await expect(
+      page.getByText('Access medical records, prescriptions, consultation history, and appointments.')
+    ).toBeVisible();
+    const patientLink = page.getByRole('link', { name: /Patient Login/i });
+    await expect(patientLink).toHaveAttribute('href', '/patient/login');
+
+    // Administrator Portal Card
+    await expect(page.getByRole('heading', { name: 'Administrator Portal' })).toBeVisible();
+    await expect(
+      page.getByText('Manage doctors, patients, users, system settings, and platform analytics.')
+    ).toBeVisible();
+    const adminLink = page.getByRole('link', { name: /Administrator Login/i });
+    await expect(adminLink).toHaveAttribute('href', '/admin/login');
+
+    // No horizontal overflow on desktop
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(desktopOverflow).toBe(false);
+
+    // Navigate to Doctor Login
+    await doctorLink.click();
+    await expect(page).toHaveURL(/\/doctor\/login$/);
+    await expect(page.getByText('Doctor Authentication')).toBeVisible();
+
+    // Back to /login
+    await page.getByRole('link', { name: /Back to Portal Selection/i }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    // Navigate to Patient Login
+    await page.getByRole('link', { name: /Patient Login/i }).click();
+    await expect(page).toHaveURL(/\/patient\/login$/);
+    await expect(page.getByText('Patient Sign In')).toBeVisible();
+
+    // Back to /login
+    await page.getByRole('link', { name: /Back to Portal Selection/i }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    // Navigate to Administrator Login
+    await page.getByRole('link', { name: /Administrator Login/i }).click();
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page.getByText('Administrator Authentication')).toBeVisible();
+
+    // Mobile responsive check on /login
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Doctor Portal' })).toBeVisible();
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(mobileOverflow).toBe(false);
+  });
+});
