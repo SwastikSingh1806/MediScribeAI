@@ -22,8 +22,15 @@ from app.core.security import (
     check_rate_limit,
     record_audit,
     require_role,
-    revoke_token_jti,
-    is_token_jti_revoked,
+)
+from app.services.auth_service import (
+    authenticate_patient_mrn,
+    authenticate_patient_password,
+    consume_password_reset_token,
+    decode_and_verify_token,
+    issue_password_reset_token,
+    issue_patient_session,
+    revoke_session_tokens,
 )
 from app.db.session import get_db
 from app.db.models import (
@@ -133,19 +140,12 @@ class DoctorOption(BaseModel):
 # Endpoints
 # -------------------------------------------------------------
 
-def _create_patient_access_token(data: Dict[str, Any], expires_delta: timedelta) -> str:
-    to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + expires_delta
-    to_encode.update({"exp": expire, "jti": str(uuid.uuid4()), "type": "patient_access"})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-
-
 def require_portal_actor(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
     """
-    Requires a valid Bearer JWT from either:
+    Requires a valid, non-revoked Bearer JWT verified by centralized AuthService:
     - a patient portal session (type='patient_access', role='patient'), OR
     - an active staff session (type='access', role in ['doctor', 'admin']).
     """
@@ -154,14 +154,7 @@ def require_portal_actor(
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    try:
-        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError:
-        raise credentials_exception
-
-    if is_token_jti_revoked(payload.get("jti")):
-        raise credentials_exception
-
+    payload = decode_and_verify_token(token)
     token_type = payload.get("type")
     role = payload.get("role")
 
@@ -200,58 +193,13 @@ def patient_login_with_mrn(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """
-    Authenticates a patient using their Hospital MRN and Date of Birth.
-    Issues a scoped JWT token (type='patient_access') for the Patient Portal.
-    """
-    ip = request.client.host if request and request.client else "127.0.0.1"
-    check_rate_limit(f"portal_login:{ip}", max_requests=10, window_seconds=60)
-
-    clean_mrn = payload.mrn.strip()
-    try:
-        req_dob = date.fromisoformat(payload.date_of_birth.strip())
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid date_of_birth format. Expected YYYY-MM-DD."
-        )
-
-    patient = db.query(Patient).filter(Patient.mrn.ilike(clean_mrn)).first()
-    if not patient or patient.date_of_birth != req_dob:
-        record_audit(
-            db=db,
-            user=None,
-            action="PORTAL_LOGIN_FAILED",
-            resource_type="PATIENT",
-            resource_id=clean_mrn,
-            request=request,
-            details={"reason": "Invalid MRN or date of birth"}
-        )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid MRN or date of birth."
-        )
-
-    # Create scoped patient token valid for 24 hours (cannot be used on staff endpoints)
-    token_data = {
-        "sub": str(patient.id),
-        "role": "patient",
-        "patient_id": str(patient.id),
-        "mrn": patient.mrn,
-        "full_name": f"{patient.first_name} {patient.last_name}"
-    }
-    access_token = _create_patient_access_token(token_data, expires_delta=timedelta(hours=24))
-
-    record_audit(
+    """Authenticates a patient using MRN + DOB via centralized AuthService."""
+    patient, access_token = authenticate_patient_mrn(
         db=db,
-        user=None,
-        action="PORTAL_LOGIN_SUCCESS",
-        resource_type="PATIENT",
-        resource_id=str(patient.id),
+        mrn=payload.mrn,
+        date_of_birth_str=payload.date_of_birth,
         request=request,
-        details={"patient_mrn": patient.mrn}
     )
-
     return PatientLoginResponse(
         access_token=access_token,
         token_type="bearer",
@@ -684,15 +632,8 @@ def cancel_appointment(
 # -------------------------------------------------------------
 
 import secrets as _secrets
-import time as _time
 from sqlalchemy import or_ as _or
-from app.core.security import get_password_hash, verify_password
-
-_PATIENT_RESET_TOKENS: Dict[str, Dict[str, Any]] = {}
-
-
-def _is_non_prod_env() -> bool:
-    return (settings.ENVIRONMENT or "development").lower().strip() in ("development", "dev", "local", "test", "testing")
+from app.core.security import get_password_hash
 
 
 class PatientPasswordLoginRequest(BaseModel):
@@ -792,16 +733,7 @@ def register_patient_account(
     db.commit()
     db.refresh(patient)
 
-    token = _create_patient_access_token(
-        {
-            "sub": str(patient.id),
-            "role": "patient",
-            "patient_id": str(patient.id),
-            "mrn": patient.mrn,
-            "full_name": f"{patient.first_name} {patient.last_name}",
-        },
-        expires_delta=timedelta(hours=24),
-    )
+    token = issue_patient_session(patient, remember_me=False)
 
     record_audit(
         db=db,
@@ -822,48 +754,13 @@ def patient_login_with_password(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    ip = request.client.host if request and request.client else "127.0.0.1"
-    check_rate_limit(f"patient_login:{ip}", max_requests=10, window_seconds=60)
-
-    ident = payload.identifier.strip()
-    patient = db.query(Patient).filter(
-        _or(Patient.email.ilike(ident), Patient.phone == ident)
-    ).first()
-
-    if not patient or not patient.hashed_password or not verify_password(payload.password, patient.hashed_password):
-        record_audit(
-            db=db,
-            user=None,
-            action="PATIENT_LOGIN_FAILED",
-            resource_type="PATIENT",
-            resource_id=ident,
-            request=request,
-            details={"reason": "Invalid credentials"},
-        )
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email/phone or password.",
-        )
-
-    ttl = timedelta(days=30) if payload.remember_me else timedelta(hours=24)
-    token = _create_patient_access_token(
-        {
-            "sub": str(patient.id),
-            "role": "patient",
-            "patient_id": str(patient.id),
-            "mrn": patient.mrn,
-            "full_name": f"{patient.first_name} {patient.last_name}",
-        },
-        expires_delta=ttl,
-    )
-    record_audit(
+    """Authenticates a patient by email/phone + password via centralized AuthService."""
+    patient, token = authenticate_patient_password(
         db=db,
-        user=None,
-        action="PATIENT_LOGIN_SUCCESS",
-        resource_type="PATIENT",
-        resource_id=str(patient.id),
+        identifier=payload.identifier,
+        password=payload.password,
+        remember_me=payload.remember_me,
         request=request,
-        details={"patient_mrn": patient.mrn, "remember_me": payload.remember_me},
     )
     return PatientLoginResponse(access_token=token, token_type="bearer", patient=_patient_summary(patient))
 
@@ -877,20 +774,11 @@ def patient_forgot_password(
     ip = request.client.host if request and request.client else "127.0.0.1"
     check_rate_limit(f"patient_forgot:{ip}", max_requests=10, window_seconds=300)
 
-    now = _time.time()
-    for k in [k for k, v in _PATIENT_RESET_TOKENS.items() if v["expires_at"] <= now]:
-        _PATIENT_RESET_TOKENS.pop(k, None)
-
     ident = payload.identifier.strip()
     patient = db.query(Patient).filter(
         _or(Patient.email.ilike(ident), Patient.phone == ident)
     ).first()
-    dev_token = None
-    if patient:
-        tok = _secrets.token_urlsafe(24)
-        _PATIENT_RESET_TOKENS[tok] = {"patient_id": str(patient.id), "expires_at": now + 900}
-        if _is_non_prod_env():
-            dev_token = tok
+    dev_token = issue_password_reset_token("patient", str(patient.id)) if patient else None
 
     resp: Dict[str, Any] = {
         "message": "If a patient account matches those details, reset instructions have been issued."
@@ -906,12 +794,8 @@ def patient_reset_password(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    now = _time.time()
-    entry = _PATIENT_RESET_TOKENS.pop(payload.token, None)
-    if not entry or entry["expires_at"] <= now:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Reset token is invalid or expired.")
-
-    patient = db.query(Patient).filter(Patient.id == uuid.UUID(entry["patient_id"])).first()
+    subject_id = consume_password_reset_token(payload.token, expected_subject_type="patient")
+    patient = db.query(Patient).filter(Patient.id == uuid.UUID(subject_id)).first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient account not found.")
 
@@ -1017,12 +901,8 @@ def patient_logout(
     actor: Dict[str, Any] = Depends(require_portal_actor),
     db: Session = Depends(get_db),
 ):
-    """Revokes the active patient portal JWT server-side."""
-    try:
-        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-        revoke_token_jti(payload.get("jti"), payload.get("exp"))
-    except JWTError:
-        pass
+    """Revokes the active patient portal JWT via centralized AuthService."""
+    revoke_session_tokens(token)
     record_audit(
         db=db,
         user=actor["user"],

@@ -143,6 +143,8 @@ def test_independent_login_matrix_all_three_roles(client, admin_token):
 
         f_doc = client.post("/api/v1/auth/forgot-password", json={"email": doc_email})
         doc_reset_tok = f_doc.json()["dev_reset_token"]
+        # Cross-subject isolation: doctor reset token MUST NOT work on patient reset endpoint
+        assert client.post("/api/v1/patient-portal/auth/reset-password", json={"token": doc_reset_tok, "new_password": "CrossUsePass#123"}).status_code == 400
         assert client.post("/api/v1/auth/reset-password", json={"token": doc_reset_tok, "new_password": "DocNewPass#456"}).status_code == 200
         # Reusing token fails
         assert client.post("/api/v1/auth/reset-password", json={"token": doc_reset_tok, "new_password": "DocNewPass#789"}).status_code == 400
