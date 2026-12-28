@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -321,6 +321,12 @@ def update_doctor_reminder(
 def get_patient_medical_timeline(
     patient_id: uuid.UUID,
     request: Request,
+    search: Optional[str] = Query(None, max_length=128),
+    event_type: Optional[str] = Query(None, description="Comma-separated event types"),
+    sort: str = Query("desc", pattern="^(asc|desc)$"),
+    important_only: bool = Query(False),
+    date_from: Optional[str] = Query(None, description="YYYY-MM-DD"),
+    date_to: Optional[str] = Query(None, description="YYYY-MM-DD"),
     current_doctor: User = Depends(require_role(["doctor"])),
     db: Session = Depends(get_db),
 ):
@@ -332,6 +338,18 @@ def get_patient_medical_timeline(
 
     events: List[Dict[str, Any]] = []
 
+    # Important baseline health record: documented allergies
+    if patient.known_allergies and patient.known_allergies.strip().lower() not in ("none", "nkda", "no known drug allergies"):
+        events.append({
+            "type": "health_record",
+            "id": f"allergy-{patient.id}",
+            "timestamp": patient.created_at.isoformat() if patient.created_at else None,
+            "title": "Important Health Record: Documented Allergies",
+            "detail": patient.known_allergies,
+            "status": "active_alert",
+            "important": True,
+        })
+
     encounters = db.query(Encounter).filter(Encounter.patient_id == patient.id).all()
     enc_ids = [e.id for e in encounters]
     for e in encounters:
@@ -342,20 +360,23 @@ def get_patient_medical_timeline(
             "title": f"Consultation ({e.status})",
             "detail": f"Consent: {e.consent_status}",
             "status": e.status,
+            "important": e.status == "completed",
         })
 
     if enc_ids:
         notes = db.query(ClinicalNote).filter(ClinicalNote.encounter_id.in_(enc_ids)).all()
         for n in notes:
             sig = (n.summary_json or {}).get("digital_signature") if isinstance(n.summary_json, dict) else None
+            origin_label = "Doctor-Approved" if n.status == "approved" else "AI Draft"
             events.append({
                 "type": "clinical_note",
                 "id": str(n.id),
                 "timestamp": (n.approved_at or n.created_at).isoformat() if (n.approved_at or n.created_at) else None,
-                "title": f"Clinical Note v{n.version} ({n.status})",
+                "title": f"{origin_label} Note v{n.version}",
                 "detail": n.chief_complaint or n.assessment or "Structured SOAP Note",
                 "status": n.status,
                 "signed": bool(sig),
+                "important": n.status == "approved" or bool(sig),
             })
 
         rxs = db.query(Prescription).filter(Prescription.encounter_id.in_(enc_ids)).all()
@@ -369,17 +390,25 @@ def get_patient_medical_timeline(
                 "title": f"Prescription v{rx.version} ({rx.status})",
                 "detail": med_names,
                 "status": rx.status,
+                "important": rx.status == "approved",
             })
 
     docs = db.query(Document).filter(Document.patient_id == patient.id).all()
     for d in docs:
+        summary_data = d.summary_json if isinstance(d.summary_json, dict) else {}
+        triage = str(summary_data.get("triage_level") or "").lower()
+        is_critical_doc = triage in ("critical", "urgent", "abnormal")
+        detail_bits = [f"OCR Status: {d.status}"]
+        if summary_data.get("primary_root_cause"):
+            detail_bits.append(f"Summary: {summary_data['primary_root_cause']}")
         events.append({
             "type": "document",
             "id": str(d.id),
             "timestamp": d.created_at.isoformat() if d.created_at else None,
             "title": f"Medical Report: {d.original_filename}",
-            "detail": f"OCR Status: {d.status}",
+            "detail": " • ".join(detail_bits),
             "status": d.status,
+            "important": is_critical_doc,
         })
 
     appts = db.query(Appointment).filter(Appointment.patient_id == patient.id).all()
@@ -388,9 +417,10 @@ def get_patient_medical_timeline(
             "type": "appointment",
             "id": str(a.id),
             "timestamp": a.scheduled_for.isoformat() if a.scheduled_for else None,
-            "title": f"Appointment ({a.visit_type})",
+            "title": f"Follow-Up Appointment ({a.visit_type})",
             "detail": a.reason_for_visit,
             "status": a.status,
+            "important": a.status == "scheduled",
         })
 
     rems = db.query(FollowUpReminder).filter(FollowUpReminder.patient_id == patient.id).all()
@@ -402,9 +432,41 @@ def get_patient_medical_timeline(
             "title": f"Follow-Up Reminder ({'completed' if r.is_completed else 'scheduled'})",
             "detail": r.instruction,
             "status": r.status,
+            "important": not r.is_completed,
         })
 
-    events.sort(key=lambda x: x.get("timestamp") or "", reverse=True)
+    # Compute counts before filtering so filter chips always display accurate totals
+    type_counts: Dict[str, int] = {}
+    for ev in events:
+        t = ev["type"]
+        type_counts[t] = type_counts.get(t, 0) + 1
+    important_count = sum(1 for ev in events if ev.get("important"))
+
+    # Apply filters
+    filtered = events
+    if event_type and event_type.strip():
+        allowed_types = {t.strip().lower() for t in event_type.split(",") if t.strip()}
+        filtered = [ev for ev in filtered if ev["type"] in allowed_types]
+    if important_only:
+        filtered = [ev for ev in filtered if ev.get("important")]
+    if date_from and date_from.strip():
+        df = date_from.strip()
+        filtered = [ev for ev in filtered if (ev.get("timestamp") or "")[:10] >= df]
+    if date_to and date_to.strip():
+        dt = date_to.strip()
+        filtered = [ev for ev in filtered if (ev.get("timestamp") or "")[:10] <= dt]
+    if search and search.strip():
+        q = search.strip().lower()
+        filtered = [
+            ev
+            for ev in filtered
+            if q in (ev.get("title") or "").lower()
+            or q in (ev.get("detail") or "").lower()
+            or q in (ev.get("status") or "").lower()
+            or q in (ev.get("type") or "").lower()
+        ]
+
+    filtered.sort(key=lambda x: x.get("timestamp") or "", reverse=(sort == "desc"))
 
     record_audit(
         db=db,
@@ -413,14 +475,18 @@ def get_patient_medical_timeline(
         resource_type="PATIENT",
         resource_id=str(patient.id),
         request=request,
-        details={"events_count": len(events)},
+        details={"events_count": len(filtered), "total_count": len(events), "sort": sort},
     )
     return {
         "patient_id": str(patient.id),
         "patient_name": f"{patient.first_name} {patient.last_name}",
         "mrn": patient.mrn,
         "known_allergies": patient.known_allergies,
-        "events": events,
+        "total_events": len(events),
+        "important_count": important_count,
+        "type_counts": type_counts,
+        "sort": sort,
+        "events": filtered,
     }
 
 

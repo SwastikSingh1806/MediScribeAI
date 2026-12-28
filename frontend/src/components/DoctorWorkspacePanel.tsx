@@ -16,6 +16,9 @@ import {
   Stethoscope,
   ShieldCheck,
   AlertCircle,
+  Search,
+  ArrowUpDown,
+  AlertTriangle,
 } from "lucide-react";
 
 type WorkspaceTab = "appointments" | "reminders" | "timeline" | "signature";
@@ -34,6 +37,10 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
   const [reminders, setReminders] = useState<any[]>([]);
   const [timeline, setTimeline] = useState<any>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [tlSearch, setTlSearch] = useState<string>("");
+  const [tlType, setTlType] = useState<string>("");
+  const [tlSort, setTlSort] = useState<"desc" | "asc">("desc");
+  const [tlImportantOnly, setTlImportantOnly] = useState<boolean>(false);
 
   // Schedule form
   const [apptPatientId, setApptPatientId] = useState("");
@@ -104,7 +111,12 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
   useEffect(() => {
     if (!selectedPatientId || user?.role !== "doctor") return;
     let active = true;
-    fetch(`${API_BASE}/doctor/patients/${selectedPatientId}/timeline`, { headers: headers() })
+    const params = new URLSearchParams({ sort: tlSort });
+    if (tlType) params.set("event_type", tlType);
+    if (tlImportantOnly) params.set("important_only", "true");
+    if (tlSearch.trim()) params.set("search", tlSearch.trim());
+
+    fetch(`${API_BASE}/doctor/patients/${selectedPatientId}/timeline?${params.toString()}`, { headers: headers() })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && data) setTimeline(data);
@@ -113,7 +125,7 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
     return () => {
       active = false;
     };
-  }, [selectedPatientId, headers, user?.role]);
+  }, [selectedPatientId, tlSort, tlType, tlImportantOnly, tlSearch, headers, user?.role]);
 
   useEffect(() => {
     if (!sigEncounterId || user?.role !== "doctor") return;
@@ -252,6 +264,7 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
     if (type === "document") return <FolderOpen className="w-3.5 h-3.5 text-violet-400" />;
     if (type === "appointment") return <Calendar className="w-3.5 h-3.5 text-amber-400" />;
     if (type === "reminder") return <Bell className="w-3.5 h-3.5 text-pink-400" />;
+    if (type === "health_record") return <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />;
     return <Stethoscope className="w-3.5 h-3.5 text-blue-400" />;
   };
 
@@ -410,32 +423,105 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
 
           {tab === "timeline" && (
             <div className="space-y-3 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="text-slate-400 font-semibold">Patient:</label>
-                <select value={selectedPatientId} onChange={(e) => setSelectedPatientId(e.target.value)} className="bg-[#060c1d] border border-white/10 rounded-xl px-3 py-1.5 text-white">
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
-                  ))}
-                </select>
-                {timeline?.known_allergies && (
-                  <span className="px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-300 font-mono text-[11px]">
-                    Allergies: {timeline.known_allergies}
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-slate-400 font-semibold">Patient:</label>
+                  <select value={selectedPatientId} onChange={(e) => setSelectedPatientId(e.target.value)} className="bg-[#060c1d] border border-white/10 rounded-xl px-3 py-1.5 text-white">
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>{p.first_name} {p.last_name} ({p.mrn})</option>
+                    ))}
+                  </select>
+                  {timeline?.known_allergies && (
+                    <span className="px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-300 font-mono text-[11px]">
+                      Allergies: {timeline.known_allergies}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2" />
+                    <input
+                      type="text"
+                      value={tlSearch}
+                      onChange={(e) => setTlSearch(e.target.value)}
+                      placeholder="Search timeline..."
+                      className="pl-8 pr-3 py-1.5 rounded-xl bg-[#060c1d] border border-white/10 text-white text-xs w-48"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTlImportantOnly((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer ${
+                      tlImportantOnly
+                        ? "bg-rose-950/70 text-rose-300 border-rose-500/50"
+                        : "bg-[#060c1d] text-slate-300 border-white/10"
+                    }`}
+                  >
+                    Important ({timeline?.important_count ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTlSort((s) => (s === "desc" ? "asc" : "desc"))}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#060c1d] border border-white/10 text-slate-200 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{tlSort === "desc" ? "Newest First" : "Oldest First"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Record Type Filter Chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "", label: `All (${timeline?.total_events ?? 0})` },
+                  { id: "encounter", label: `Consultations (${timeline?.type_counts?.encounter ?? 0})` },
+                  { id: "clinical_note", label: `Notes (${timeline?.type_counts?.clinical_note ?? 0})` },
+                  { id: "document", label: `Reports (${timeline?.type_counts?.document ?? 0})` },
+                  { id: "prescription", label: `Prescriptions (${timeline?.type_counts?.prescription ?? 0})` },
+                  { id: "appointment", label: `Appointments (${timeline?.type_counts?.appointment ?? 0})` },
+                  { id: "reminder", label: `Reminders (${timeline?.type_counts?.reminder ?? 0})` },
+                  { id: "health_record", label: `Health Records (${timeline?.type_counts?.health_record ?? 0})` },
+                ].map((chip) => (
+                  <button
+                    key={chip.id || "all"}
+                    type="button"
+                    onClick={() => setTlType(chip.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border cursor-pointer transition-colors ${
+                      tlType === chip.id
+                        ? "bg-cyan-600/80 text-white border-cyan-400/60"
+                        : "bg-[#060c1d] text-slate-400 border-white/10 hover:text-white"
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
 
               <div className="space-y-2 border-l-2 border-cyan-500/30 pl-4 ml-1 max-h-80 overflow-y-auto">
                 {!timeline || timeline.events.length === 0 ? (
-                  <p className="text-slate-400">No chronological history events recorded for this patient yet.</p>
+                  <p className="text-slate-400">No matching timeline events found for this patient.</p>
                 ) : (
                   timeline.events.map((ev: any) => (
-                    <div key={`${ev.type}-${ev.id}`} className="relative p-3 rounded-xl bg-[#060c1d]/80 border border-white/[0.08]">
+                    <div
+                      key={`${ev.type}-${ev.id}`}
+                      className={`relative p-3 rounded-xl bg-[#060c1d]/80 border ${
+                        ev.type === "health_record"
+                          ? "border-rose-500/40"
+                          : ev.important
+                          ? "border-cyan-500/25"
+                          : "border-white/[0.08]"
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-white flex items-center gap-1.5">
                           {eventIcon(ev.type)}
                           {ev.title}
                           {ev.signed && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 font-mono">SIGNED</span>
+                          )}
+                          {ev.important && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-950/50 border border-rose-500/30 text-rose-300 font-mono">KEY</span>
                           )}
                         </span>
                         <span className="text-slate-500 font-mono text-[10px]">
