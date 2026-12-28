@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "../store/authContext";
 import { API_BASE, type User } from "../api/client";
 import {
@@ -279,7 +280,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
 
         {/* Main Glass Panel */}
-        <div className="glass-panel border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className={`glass-panel rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden border border-t-white/20 ${
+            isAdminMode
+              ? "border-violet-500/25 shadow-[0_20px_60px_-15px_rgba(109,40,217,0.28)]"
+              : "border-cyan-500/20 shadow-[0_20px_60px_-15px_rgba(6,182,212,0.2)]"
+          }`}
+        >
+          <div
+            className={`pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent ${
+              isAdminMode ? "via-violet-400/50" : "via-cyan-400/45"
+            } to-transparent`}
+            aria-hidden="true"
+          />
           {error && (
             <div className="mb-4 p-3.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
@@ -294,6 +310,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           )}
 
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={panel}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+            >
           {panel === "login" && (
             <>
               <h2 className="text-lg font-bold text-white mb-4">{formHeading}</h2>
@@ -617,7 +641,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </button>
             </form>
           )}
-        </div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
 
         {onOpenRoleSelect && (
           <div className="text-center mt-5">

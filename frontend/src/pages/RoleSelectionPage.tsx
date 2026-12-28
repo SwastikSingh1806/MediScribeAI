@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import React, { useState, lazy, Suspense } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Stethoscope,
   UserRound,
@@ -8,6 +8,8 @@ import {
   Lock,
   Sparkles,
 } from "lucide-react";
+
+const PortalAmbientOrb = lazy(() => import("../components/canvas/PortalAmbientOrb"));
 
 interface RoleSelectionPageProps {
   onNavigate: (path: string) => void;
@@ -95,6 +97,7 @@ const PORTAL_CARDS: PortalCardConfig[] = [
 
 export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({ onNavigate }) => {
   const [hoveredCard, setHoveredCard] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -131,6 +134,11 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({ onNavigate
         className="fixed -bottom-52 -right-48 w-[640px] h-[640px] rounded-full bg-violet-600/14 blur-[150px] pointer-events-none z-0 animate-pulse-subtle"
         aria-hidden="true"
       />
+      {!prefersReducedMotion && (
+        <Suspense fallback={null}>
+          <PortalAmbientOrb />
+        </Suspense>
+      )}
 
       <div className="w-full max-w-6xl relative z-10">
         {/* Brand Header */}

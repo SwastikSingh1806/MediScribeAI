@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   API_BASE,
   type PatientInfoSummary,
@@ -478,7 +479,15 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
           </div>
 
           {/* Content Panel */}
-          <div className="glass-panel rounded-2xl p-6 border border-white/10 min-h-[320px]">
+          <div className="glass-panel rounded-2xl p-6 border border-emerald-500/15 border-t-white/15 min-h-[320px] shadow-[0_18px_50px_-15px_rgba(16,185,129,0.16)]">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={dashTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
+              >
             {dashTab === "consultations" && (
               <div className="space-y-3">
                 <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -693,6 +702,8 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
                 </button>
               </form>
             )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

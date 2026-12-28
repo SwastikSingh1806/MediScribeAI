@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { API_BASE } from "../api/client";
 import { useAuth } from "../store/authContext";
 import {
@@ -227,21 +228,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="glass-panel rounded-2xl p-4 border border-white/10">
-            <div className="text-xs text-slate-400">Total Registered Patients</div>
-            <div className="text-2xl font-bold text-white mt-1">{kpis.total_patients ?? "—"}</div>
+          <div className="glass-card-3d rounded-2xl p-4 border-t-violet-400/30">
+            <div className="text-xs text-slate-400 font-medium">Total Registered Patients</div>
+            <div className="text-2xl font-bold text-white mt-1 font-mono">{kpis.total_patients ?? "—"}</div>
           </div>
-          <div className="glass-panel rounded-2xl p-4 border border-white/10">
-            <div className="text-xs text-slate-400">Total Registered Doctors</div>
-            <div className="text-2xl font-bold text-cyan-300 mt-1">{kpis.total_doctors ?? "—"}</div>
+          <div className="glass-card-3d rounded-2xl p-4 border-t-cyan-400/30">
+            <div className="text-xs text-slate-400 font-medium">Total Registered Doctors</div>
+            <div className="text-2xl font-bold text-cyan-300 mt-1 font-mono">{kpis.total_doctors ?? "—"}</div>
           </div>
-          <div className="glass-panel rounded-2xl p-4 border border-white/10">
-            <div className="text-xs text-slate-400">Active Users</div>
-            <div className="text-2xl font-bold text-emerald-300 mt-1">{kpis.active_users ?? "—"}</div>
+          <div className="glass-card-3d rounded-2xl p-4 border-t-emerald-400/30">
+            <div className="text-xs text-slate-400 font-medium">Active Users</div>
+            <div className="text-2xl font-bold text-emerald-300 mt-1 font-mono">{kpis.active_users ?? "—"}</div>
           </div>
-          <div className="glass-panel rounded-2xl p-4 border border-white/10">
-            <div className="text-xs text-slate-400">Pending Doctor Approvals</div>
-            <div className="text-2xl font-bold text-amber-300 mt-1">{kpis.pending_doctor_approvals ?? "—"}</div>
+          <div className="glass-card-3d rounded-2xl p-4 border-t-amber-400/30">
+            <div className="text-xs text-slate-400 font-medium">Pending Doctor Approvals</div>
+            <div className="text-2xl font-bold text-amber-300 mt-1 font-mono">{kpis.pending_doctor_approvals ?? "—"}</div>
           </div>
         </div>
 
@@ -268,7 +269,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </div>
 
         {/* Tab Content */}
-        <div className="glass-panel rounded-2xl p-6 border border-white/10 overflow-x-auto">
+        <div className="glass-panel rounded-2xl p-6 border border-violet-500/20 border-t-white/15 overflow-x-auto shadow-[0_20px_55px_-15px_rgba(109,40,217,0.2)]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+            >
           {tab === "overview" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
               <div className="space-y-3">
@@ -447,6 +456,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               </div>
             </div>
           )}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
     </div>
