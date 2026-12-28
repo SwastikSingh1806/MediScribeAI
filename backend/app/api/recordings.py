@@ -310,8 +310,11 @@ def stream_encounter_audio(
     if not jwt_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
+    from app.core.security import is_token_jti_revoked
     try:
         payload = jwt.decode(jwt_token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") != "access" or is_token_jti_revoked(payload.get("jti")):
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or revoked token")
         user_id_str = payload.get("sub")
         if not user_id_str:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
@@ -449,8 +452,12 @@ async def websocket_ambient_audio_stream(
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication token missing")
         return
 
+    from app.core.security import is_token_jti_revoked
     try:
         payload = jwt.decode(jwt_token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        if payload.get("type") != "access" or is_token_jti_revoked(payload.get("jti")):
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid or revoked token")
+            return
         user_id_str = payload.get("sub")
         if not user_id_str:
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid token subject")

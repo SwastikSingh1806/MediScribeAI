@@ -22,6 +22,8 @@ from app.core.security import (
     check_rate_limit,
     record_audit,
     require_role,
+    revoke_token_jti,
+    is_token_jti_revoked,
 )
 from app.db.session import get_db
 from app.db.models import (
@@ -134,7 +136,7 @@ class DoctorOption(BaseModel):
 def _create_patient_access_token(data: Dict[str, Any], expires_delta: timedelta) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + expires_delta
-    to_encode.update({"exp": expire, "type": "patient_access"})
+    to_encode.update({"exp": expire, "jti": str(uuid.uuid4()), "type": "patient_access"})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -155,6 +157,9 @@ def require_portal_actor(
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     except JWTError:
+        raise credentials_exception
+
+    if is_token_jti_revoked(payload.get("jti")):
         raise credentials_exception
 
     token_type = payload.get("type")
@@ -1003,3 +1008,28 @@ def update_patient_profile(
         details={"patient_mrn": patient.mrn},
     )
     return {"message": "Profile updated successfully.", "email": patient.email, "phone": patient.phone, "emergency_contact": patient.emergency_contact}
+
+
+@router.post("/auth/logout")
+def patient_logout(
+    request: Request,
+    token: str = Depends(oauth2_scheme),
+    actor: Dict[str, Any] = Depends(require_portal_actor),
+    db: Session = Depends(get_db),
+):
+    """Revokes the active patient portal JWT server-side."""
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        revoke_token_jti(payload.get("jti"), payload.get("exp"))
+    except JWTError:
+        pass
+    record_audit(
+        db=db,
+        user=actor["user"],
+        action="PATIENT_LOGOUT",
+        resource_type="PATIENT",
+        resource_id=str(actor["patient_id"] or ""),
+        request=request,
+        details={"role": actor["role"]},
+    )
+    return {"message": "Signed out and session token revoked."}

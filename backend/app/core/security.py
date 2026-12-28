@@ -34,9 +34,39 @@ import hashlib
 import time
 
 ACTIVE_REFRESH_TOKENS: set[str] = set()
+REVOKED_ACCESS_TOKENS: dict[str, float] = {}
 LOGIN_ATTEMPTS: dict[str, dict] = {}
 RATE_LIMIT_BUCKETS: dict[str, list[float]] = {}
 _MAX_IN_MEMORY_KEYS = 1024
+
+
+def _prune_revoked_tokens(now: Optional[float] = None) -> int:
+    now = time.time() if now is None else now
+    expired = [jti for jti, exp in REVOKED_ACCESS_TOKENS.items() if exp <= now]
+    for jti in expired:
+        REVOKED_ACCESS_TOKENS.pop(jti, None)
+    return len(expired)
+
+
+def revoke_token_jti(jti: Optional[str], exp: Optional[float] = None) -> None:
+    if not jti:
+        return
+    now = time.time()
+    if len(REVOKED_ACCESS_TOKENS) >= _MAX_IN_MEMORY_KEYS:
+        _prune_revoked_tokens(now)
+    REVOKED_ACCESS_TOKENS[jti] = float(exp) if exp else (now + settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+
+
+def is_token_jti_revoked(jti: Optional[str]) -> bool:
+    if not jti:
+        return False
+    exp = REVOKED_ACCESS_TOKENS.get(jti)
+    if exp is None:
+        return False
+    if exp <= time.time():
+        REVOKED_ACCESS_TOKENS.pop(jti, None)
+        return False
+    return True
 
 
 def _prune_login_attempts(now: Optional[datetime] = None) -> int:
@@ -79,7 +109,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         expire = now_utc + expires_delta
     else:
         expire = now_utc + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire, "type": "access"})
+    to_encode.update({"exp": expire, "jti": str(uuid.uuid4()), "type": "access"})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -210,6 +240,8 @@ def get_current_user(
     try:
         payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
         if payload.get("type") != "access":
+            raise credentials_exception
+        if is_token_jti_revoked(payload.get("jti")):
             raise credentials_exception
         user_id_str: str = payload.get("sub")
         if user_id_str is None:

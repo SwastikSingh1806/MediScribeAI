@@ -37,10 +37,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const isDoctorMode = portalMode === "doctor";
 
   const [panel, setPanel] = useState<ActivePanel>("login");
-  const [email, setEmail] = useState(
-    isAdminMode ? "admin@mediscribe.local" : "doctor@mediscribe.local"
-  );
-  const [password, setPassword] = useState(isAdminMode ? "Admin123!" : "Doctor123!");
+  // Never hardcode administrator credentials in frontend code.
+  const [email, setEmail] = useState(isAdminMode ? "" : "doctor@mediscribe.local");
+  const [password, setPassword] = useState(isAdminMode ? "" : "Doctor123!");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -184,7 +183,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const selectDemoUser = (demoEmail: string) => {
     setEmail(demoEmail);
-    setPassword(demoEmail.startsWith("admin") ? "Admin123!" : "Doctor123!");
+    setPassword("Doctor123!");
     setError(null);
   };
 
@@ -311,7 +310,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={isAdminMode ? "admin@mediscribe.local" : "doctor@hospital.org"}
+                      placeholder={isAdminMode ? "Enter administrator email" : "doctor@hospital.org"}
                       className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-violet-500/30 transition-all shadow-inner"
                     />
                   </div>
@@ -413,54 +412,47 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </div>
               )}
 
-              {/* Quick Demo Logins */}
-              <div className="mt-5 pt-4 border-t border-white/[0.08]">
-                <p className="text-xs font-semibold text-slate-400 mb-2.5">Quick Demo Accounts (Synthetic):</p>
-                <div className="space-y-1.5">
-                  {!isAdminMode && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => selectDemoUser("doctor@mediscribe.local")}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                          email === "doctor@mediscribe.local"
-                            ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
-                            : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
-                        }`}
-                      >
-                        <span>Dr. Sarah Chen, MD (Primary Doctor)</span>
-                        {email === "doctor@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => selectDemoUser("dr.smith@mediscribe.local")}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                          email === "dr.smith@mediscribe.local"
-                            ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
-                            : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
-                        }`}
-                      >
-                        <span>Dr. James Smith, MD (Doctor B - Isolation Test)</span>
-                        {email === "dr.smith@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
-                      </button>
-                    </>
-                  )}
-                  {!isDoctorMode && (
+              {/* Quick Demo Logins (Synthetic Doctor Accounts Only; Admin credentials are never hardcoded) */}
+              {!isAdminMode ? (
+                <div className="mt-5 pt-4 border-t border-white/[0.08]">
+                  <p className="text-xs font-semibold text-slate-400 mb-2.5">Quick Demo Accounts (Synthetic):</p>
+                  <div className="space-y-1.5">
                     <button
                       type="button"
-                      onClick={() => selectDemoUser("admin@mediscribe.local")}
+                      onClick={() => selectDemoUser("doctor@mediscribe.local")}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                        email === "admin@mediscribe.local"
+                        email === "doctor@mediscribe.local"
                           ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
                           : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
                       }`}
                     >
-                      <span>Clinical Administrator (Audit & Governance)</span>
-                      {email === "admin@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                      <span>Dr. Sarah Chen, MD (Primary Doctor)</span>
+                      {email === "doctor@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => selectDemoUser("dr.smith@mediscribe.local")}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
+                        email === "dr.smith@mediscribe.local"
+                          ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
+                          : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
+                      }`}
+                    >
+                      <span>Dr. James Smith, MD (Doctor B - Isolation Test)</span>
+                      {email === "dr.smith@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-5 pt-4 border-t border-white/[0.08] text-[11px] text-slate-400 flex items-start gap-2">
+                  <Lock className="w-3.5 h-3.5 text-violet-300 shrink-0 mt-0.5" />
+                  <span>
+                    Administrator accounts are provisioned strictly server-side via{" "}
+                    <code className="text-violet-300 font-mono">backend/scripts/provision_admin.py</code>.
+                    Public admin registration is disabled.
+                  </span>
+                </div>
+              )}
             </>
           )}
 

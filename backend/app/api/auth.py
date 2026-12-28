@@ -32,6 +32,9 @@ from app.core.security import (
     record_successful_login,
     check_rate_limit,
     get_current_user,
+    oauth2_scheme,
+    revoke_token_jti,
+    ACTIVE_REFRESH_TOKENS,
     record_audit,
 )
 
@@ -384,3 +387,41 @@ def get_current_user_profile(
     current_user: User = Depends(get_current_user)
 ):
     return UserResponse.model_validate(current_user)
+
+
+@router.post("/logout")
+def logout_session(
+    request: Request,
+    token: str = Depends(oauth2_scheme),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    refresh_token: str | None = None,
+):
+    """Revokes the active access token (and optional refresh token) server-side."""
+    from jose import jwt, JWTError
+
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        revoke_token_jti(payload.get("jti"), payload.get("exp"))
+    except JWTError:
+        pass
+
+    if refresh_token:
+        try:
+            r_payload = jwt.decode(refresh_token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+            r_jti = r_payload.get("jti")
+            if r_jti:
+                ACTIVE_REFRESH_TOKENS.discard(r_jti)
+        except JWTError:
+            pass
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="LOGOUT",
+        resource_type="USER",
+        resource_id=str(current_user.id),
+        request=request,
+        details={"email": current_user.email, "role": current_user.role},
+    )
+    return {"message": "Signed out and session token revoked."}

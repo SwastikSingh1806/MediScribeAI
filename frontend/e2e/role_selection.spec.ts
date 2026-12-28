@@ -69,7 +69,13 @@ test.describe('Role Selection Page (/login)', () => {
     await expect(page.getByLabel('Show password')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
 
-    // Log in as Administrator -> lands on /admin/dashboard
+    // Verify admin fields are NOT pre-filled/hardcoded, then log in using test fixture credentials
+    const adminEmailInput = page.locator('input[type="text"]');
+    const adminPasswordInput = page.locator('input[type="password"]');
+    await expect(adminEmailInput).toHaveValue('');
+    await expect(adminPasswordInput).toHaveValue('');
+    await adminEmailInput.fill(process.env.TEST_ADMIN_EMAIL || 'admin@mediscribe.local');
+    await adminPasswordInput.fill(process.env.TEST_ADMIN_PASSWORD || 'Admin123!');
     await page.getByRole('button', { name: /Secure Admin Login/i }).click();
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
     await expect(page.getByText('Administrator Governance Console')).toBeVisible();

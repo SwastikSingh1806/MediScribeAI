@@ -147,10 +147,19 @@ def start_transcription_job(
 
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
-def get_job_status(job_id: str):
+def get_job_status(
+    job_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     job = get_job(job_id)
     if not job:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+    enc_id = job.get("encounter_id") if isinstance(job, dict) else getattr(job, "encounter_id", None)
+    if enc_id and current_user.role == "doctor":
+        enc = db.query(Encounter).filter(Encounter.id == uuid.UUID(str(enc_id))).first()
+        if enc and enc.doctor_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
     return job
 
 

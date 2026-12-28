@@ -304,6 +304,12 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
   };
 
   const handleSignOut = () => {
+    if (patientToken) {
+      fetch(`${API_BASE}/patient-portal/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${patientToken}` },
+      }).catch(() => {});
+    }
     localStorage.removeItem("mediscribe_patient_token");
     localStorage.removeItem("mediscribe_patient_profile");
     sessionStorage.removeItem("mediscribe_patient_token");

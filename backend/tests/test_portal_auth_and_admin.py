@@ -193,3 +193,46 @@ def test_admin_clinical_record_access_requires_explicit_permission(client, admin
     # Non-admin doctor DENIED admin endpoints
     assert client.get("/api/v1/admin/overview", headers=doc_headers).status_code == 403
     assert client.get("/api/v1/admin/users", headers=doc_headers).status_code == 403
+
+
+def test_logout_revokes_token_and_jobs_requires_auth(client):
+    # Unauthenticated /jobs/{id} rejected
+    assert client.get("/api/v1/jobs/nonexistent-job-id").status_code == 401
+
+    # Fresh login -> works on /auth/me -> logout revokes it -> /auth/me returns 401
+    from app.core.security import RATE_LIMIT_BUCKETS
+    RATE_LIMIT_BUCKETS.pop("login:testclient", None)
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "doctor@mediscribe.local", "password": "Doctor123!"},
+    )
+    assert login.status_code == 200
+    tok = login.json()["access_token"]
+    ref = login.json()["refresh_token"]
+    headers = {"Authorization": f"Bearer {tok}"}
+
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/auth/logout?refresh_token={ref}", headers=headers).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": ref}).status_code == 401
+
+
+def test_all_14_mediscribe_tables_have_rls_enabled():
+    from sqlalchemy import text
+    db = SessionLocal()
+    try:
+        rows = db.execute(
+            text("SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'mediscribe'")
+        ).fetchall()
+        rls_map = {r[0]: bool(r[1]) for r in rows}
+        expected_tables = {
+            "users", "patients", "encounters", "audio_assets", "transcripts",
+            "clinical_notes", "prescriptions", "prescription_items", "documents",
+            "audit_logs", "transcription_jobs", "follow_up_reminders",
+            "doctor_feedback_samples", "appointments",
+        }
+        for tbl in expected_tables:
+            assert tbl in rls_map, f"Missing table mediscribe.{tbl}"
+            assert rls_map[tbl] is True, f"RLS not enabled on mediscribe.{tbl}"
+    finally:
+        db.close()

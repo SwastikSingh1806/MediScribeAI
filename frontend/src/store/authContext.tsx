@@ -38,7 +38,44 @@ function readStoredUser(): User | null {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(readStoredToken);
   const [user, setUser] = useState<User | null>(readStoredUser);
-  const [isLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(readStoredToken()));
+
+  // Always verify cached user & role against trusted server-side /auth/me record
+  useEffect(() => {
+    const currentToken = readStoredToken();
+    if (!currentToken) {
+      queueMicrotask(() => setIsLoading(false));
+      return;
+    }
+    let active = true;
+    fetch(`${API_BASE}/auth/me`, {
+      headers: { Authorization: `Bearer ${currentToken}` },
+    })
+      .then(async (res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setToken(null);
+          setUser(null);
+          localStorage.removeItem("mediscribe_token");
+          localStorage.removeItem("mediscribe_user");
+          sessionStorage.removeItem("mediscribe_token");
+          sessionStorage.removeItem("mediscribe_user");
+          return;
+        }
+        const serverUser: User = await res.json();
+        setUser(serverUser);
+        localStorage.setItem("mediscribe_user", JSON.stringify(serverUser));
+      })
+      .catch(() => {
+        // Keep session offline if backend is temporarily unreachable; API calls still enforce auth
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Clean session expiration handler (avoids abrupt window.location.reload())
   useEffect(() => {
@@ -118,6 +155,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    const activeToken = readStoredToken();
+    if (activeToken) {
+      fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${activeToken}` },
+      }).catch(() => {});
+    }
     setToken(null);
     setUser(null);
     localStorage.removeItem("mediscribe_token");
