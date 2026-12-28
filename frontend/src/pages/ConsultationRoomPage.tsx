@@ -3039,8 +3039,8 @@ export const ConsultationRoomPage: React.FC = () => {
               )}
             </div>
 
-            {/* ROW TOOLBAR: Single Aligned Horizontal Row */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2.5 px-3 bg-[#060c1d]/90 border border-white/10 rounded-xl shadow-inner">
+            {/* ROW TOOLBAR: Responsive Wrapping Action Bar */}
+            <div className="flex flex-wrap items-center gap-2 py-2.5 px-3 bg-[#060c1d]/90 border border-white/10 rounded-xl shadow-inner">
               <div className="shrink-0">
                 <label htmlFor="specialty-template-select" className="sr-only">Specialty Template</label>
                 <select
