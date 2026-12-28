@@ -216,10 +216,10 @@ export const DocumentOCRPage: React.FC<DocumentOCRPageProps> = ({ onNavigateToAg
     if (!file) return;
 
     // Allowed extensions check
-    const validExtensions = [".jpg", ".jpeg", ".png", ".webp", ".tiff", ".bmp"];
+    const validExtensions = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tiff", ".bmp"];
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
     if (!validExtensions.includes(ext)) {
-      alert(`Unsupported image format '${ext}'. Please upload a PNG, JPG, JPEG, WEBP, or TIFF file.`);
+      alert(`Unsupported document format '${ext}'. Please upload a PDF, PNG, JPG, JPEG, WEBP, or TIFF file.`);
       return;
     }
 
@@ -367,7 +367,7 @@ export const DocumentOCRPage: React.FC<DocumentOCRPageProps> = ({ onNavigateToAg
       <input
         type="file"
         ref={fileInputRef}
-        accept="image/png,image/jpeg,image/jpg,image/webp,image/tiff,image/bmp"
+        accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/tiff,image/bmp"
         disabled={isUploading}
         onChange={handleDocumentUpload}
         className="hidden"
@@ -804,7 +804,7 @@ export const DocumentOCRPage: React.FC<DocumentOCRPageProps> = ({ onNavigateToAg
                   : "Upload Clinical Document, Lab Sheet, or Diagnostic Scan"}
               </h3>
               <p className="text-xs text-slate-400 mt-1 max-w-xl mx-auto">
-                Supports JPG, PNG, TIFF, WEBP scans. The system deskews and enhances with CLAHE, runs OCR, extracts all exact numbers, diagnoses the primary root cause, and saves it to history.
+                Supports PDF, JPG, PNG, TIFF, WEBP scans. The system deskews and enhances with CLAHE, runs OCR, extracts all exact numbers, diagnoses the primary root cause, and saves it to history.
               </p>
             </div>
           </label>
@@ -1374,7 +1374,7 @@ export const DocumentOCRPage: React.FC<DocumentOCRPageProps> = ({ onNavigateToAg
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 font-mono">
-                        Supports PNG, JPG, WEBP, TIFF (Auto Deskew & CLAHE)
+                        Supports PDF, PNG, JPG, WEBP, TIFF (Auto Deskew & CLAHE)
                       </p>
                     </div>
                   )}
@@ -1413,7 +1413,10 @@ export const DocumentOCRPage: React.FC<DocumentOCRPageProps> = ({ onNavigateToAg
 
                   <textarea
                     value={verifiedText}
-                    onChange={(e) => setVerifiedText(e.target.value)}
+                    onChange={(e) => {
+                      setVerifiedText(e.target.value);
+                      if (isVerified) setIsVerified(false);
+                    }}
                     rows={8}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 font-mono focus:outline-none focus:border-sky-500 leading-relaxed"
                   />

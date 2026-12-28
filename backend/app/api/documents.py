@@ -1,3 +1,4 @@
+import io
 import os
 import time
 import uuid
@@ -26,6 +27,50 @@ router = APIRouter(prefix="/documents", tags=["Clinical Documents & OCR"])
 
 class VerifyDocumentRequest(BaseModel):
     verified_text: str
+
+
+def _is_pdf_filename(filename: str) -> bool:
+    return os.path.splitext(filename or "")[1].lower() == ".pdf"
+
+
+def _extract_document_text(file_bytes: bytes, filename: str):
+    """
+    Extracts text from PDF (via pypdf) or image scans (via OpenCV DIP + Tesseract OCR).
+    Returns tuple: (ocr_results_dict, dip_steps_or_none).
+    """
+    if _is_pdf_filename(filename):
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(io.BytesIO(file_bytes))
+            page_texts = [(page.extract_text() or "").strip() for page in reader.pages]
+            combined_text = "\n\n".join(t for t in page_texts if t).strip()
+            if combined_text:
+                words = [w for w in combined_text.split() if w]
+                return (
+                    {
+                        "extracted_text": combined_text,
+                        "highlighted_html": combined_text,
+                        "confidence_score": 98.0,
+                        "words": [{"word": w, "confidence": 98.0, "is_low_confidence": False} for w in words[:250]],
+                        "low_confidence_count": 0,
+                        "word_count": len(words),
+                        "engine": "PyPDF Embedded Text Extractor",
+                        "is_mock": False,
+                        "sample_data_banner": None,
+                    },
+                    None,
+                )
+        except Exception:
+            pass
+        # Scanned/image-only PDF without embedded text falls back safely to sample/OCR notice
+        fallback_res = OCRService.extract_text(None, filename)
+        fallback_res["engine"] = "PDF Scanned Fallback (No Embedded Text)"
+        return fallback_res, None
+
+    dip_results = ImageProcessingService.process_pipeline(file_bytes)
+    ocr_results = OCRService.extract_text(dip_results["final_enhanced_image"], filename)
+    return ocr_results, dip_results.get("steps")
 
 
 @router.get("")
@@ -135,20 +180,18 @@ def get_document_details(
     except Exception:
         pass
 
-    # If document has not undergone OCR, process it
+    # If document has not undergone OCR / PDF extraction, process it
     if not doc.extracted_text:
         try:
-            image_bytes = storage_svc.download_file("documents", doc.storage_key)
-            dip_results = ImageProcessingService.process_pipeline(image_bytes)
-            dip_steps = dip_results.get("steps")
-            ocr_results = OCRService.extract_text(dip_results["final_enhanced_image"], doc.original_filename)
+            raw_bytes = storage_svc.download_file("documents", doc.storage_key)
+            ocr_results, dip_steps = _extract_document_text(raw_bytes, doc.original_filename)
             doc.extracted_text = ocr_results["extracted_text"]
             doc.confidence_score = ocr_results["confidence_score"]
             doc.status = "processed"
             db.commit()
         except Exception:
             pass
-    elif not dip_steps:
+    elif not dip_steps and not _is_pdf_filename(doc.original_filename):
         try:
             image_bytes = storage_svc.download_file("documents", doc.storage_key)
             dip_results = ImageProcessingService.process_pipeline(image_bytes)
@@ -206,10 +249,10 @@ async def upload_document(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
     ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".tiff", ".bmp"]:
+    if ext not in [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tiff", ".bmp"]:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported image format. Allowed: jpg, jpeg, png, webp, tiff, bmp"
+            detail="Unsupported document format. Allowed: pdf, jpg, jpeg, png, webp, tiff, bmp"
         )
 
     content = await file.read()
@@ -275,14 +318,8 @@ def extract_document_text(
     except StorageError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File in storage not found")
 
-    # Step 1: Run OpenCV DIP Pipeline
-    dip_results = ImageProcessingService.process_pipeline(image_bytes)
-
-    # Step 2: Run OCR
-    ocr_results = OCRService.extract_text(
-        processed_image=dip_results["final_enhanced_image"],
-        original_filename=doc.original_filename
-    )
+    # Step 1 & 2: Extract text (PyPDF for .pdf, OpenCV DIP + OCR for images)
+    ocr_results, dip_steps = _extract_document_text(image_bytes, doc.original_filename)
 
     doc.extracted_text = ocr_results["extracted_text"]
     doc.confidence_score = ocr_results["confidence_score"]
@@ -305,7 +342,7 @@ def extract_document_text(
         "extracted_text": doc.extracted_text,
         "highlighted_html": ocr_results.get("highlighted_html", ""),
         "confidence_score": float(doc.confidence_score),
-        "dip_steps": dip_results["steps"],
+        "dip_steps": dip_steps,
         "words": ocr_results.get("words", []),
         "low_confidence_count": ocr_results.get("low_confidence_count", 0),
         "word_count": ocr_results.get("word_count", 0),
@@ -337,15 +374,14 @@ def parse_lab_report(
     if current_user.role == "doctor" and patient.assigned_doctor_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
-    # If document hasn't been OCR processed yet, process it first
+    # If document hasn't been OCR / PDF processed yet, process it first
     if not doc.extracted_text:
         storage_svc = get_storage_service()
         try:
-            image_bytes = storage_svc.download_file("documents", doc.storage_key)
+            raw_bytes = storage_svc.download_file("documents", doc.storage_key)
         except StorageError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File in storage not found")
-        dip_results = ImageProcessingService.process_pipeline(image_bytes)
-        ocr_results = OCRService.extract_text(dip_results["final_enhanced_image"], doc.original_filename)
+        ocr_results, _dip_steps = _extract_document_text(raw_bytes, doc.original_filename)
         doc.extracted_text = ocr_results["extracted_text"]
         doc.confidence_score = ocr_results["confidence_score"]
         doc.status = "processed"
@@ -392,16 +428,15 @@ def summarize_clinical_document(
     if current_user.role == "doctor" and patient.assigned_doctor_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
-    # If document has not undergone OCR, run it now
+    # If document has not undergone OCR / PDF extraction, run it now
     if not doc.extracted_text:
         storage_svc = get_storage_service()
         try:
-            image_bytes = storage_svc.download_file("documents", doc.storage_key)
+            raw_bytes = storage_svc.download_file("documents", doc.storage_key)
         except StorageError:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File in storage not found")
 
-        dip_results = ImageProcessingService.process_pipeline(image_bytes)
-        ocr_results = OCRService.extract_text(dip_results["final_enhanced_image"], doc.original_filename)
+        ocr_results, _dip_steps = _extract_document_text(raw_bytes, doc.original_filename)
         doc.extracted_text = ocr_results["extracted_text"]
         doc.confidence_score = ocr_results["confidence_score"]
         doc.status = "processed"

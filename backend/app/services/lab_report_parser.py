@@ -22,8 +22,10 @@ class ParsedLabReport(BaseModel):
     total_tests: int
     out_of_range_count: int
     critical_panic_count: int = 0
+    patient_name: Optional[str] = None
     patient_mrn: Optional[str] = None
     report_date: Optional[str] = None
+    simple_summary: Optional[str] = None
     is_verified: bool = False
     verified_by_doctor_id: Optional[str] = None
     verification_notes: Optional[str] = None
@@ -76,7 +78,10 @@ class LabReportParserService:
         if not text:
             return ParsedLabReport(tests=[], total_tests=0, out_of_range_count=0, is_mock=is_mock)
 
-        # Extract MRN and Date if present
+        # Extract Patient Name, MRN and Date if present
+        name_match = re.search(r"PATIENT(?:\s+NAME)?[:\s\-]+([A-Za-z][A-Za-z\s\.]{1,60}?)(?:\s*\||\r?\n|$)", text, re.IGNORECASE)
+        patient_name = name_match.group(1).strip() if name_match else None
+
         mrn_match = re.search(r"MRN[:\s\-]+([A-Za-z0-9\-]+)", text, re.IGNORECASE)
         patient_mrn = mrn_match.group(1) if mrn_match else None
 
@@ -187,13 +192,32 @@ class LabReportParserService:
         out_count = sum(1 for t in tests if t.is_out_of_range)
         panic_count = sum(1 for t in tests if t.is_critical_panic)
 
+        if not tests:
+            simple_summary = "No structured numeric lab markers were detected automatically. Review the extracted text or run manual correction."
+        elif panic_count > 0:
+            flagged_names = ", ".join(f"{t.test_name} ({t.value} {t.unit}, {t.flag})" for t in tests if t.is_critical_panic)
+            simple_summary = (
+                f"Reviewed {len(tests)} lab value(s): {panic_count} critical panic marker(s) need immediate physician review "
+                f"({flagged_names}). {out_count} total value(s) are outside normal reference ranges."
+            )
+        elif out_count > 0:
+            flagged_names = ", ".join(f"{t.test_name} ({t.value} {t.unit}, {t.flag})" for t in tests if t.is_out_of_range)
+            simple_summary = (
+                f"Reviewed {len(tests)} lab value(s): {out_count} appear outside typical reference ranges "
+                f"({flagged_names}). Discuss these results with your doctor."
+            )
+        else:
+            simple_summary = f"All {len(tests)} detected lab value(s) fall within standard reference ranges."
+
         return ParsedLabReport(
             tests=tests,
             total_tests=len(tests),
             out_of_range_count=out_count,
             critical_panic_count=panic_count,
+            patient_name=patient_name,
             patient_mrn=patient_mrn,
             report_date=report_date,
+            simple_summary=simple_summary,
             is_verified=False,
             is_mock=is_mock
         )
