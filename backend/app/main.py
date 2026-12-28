@@ -21,6 +21,7 @@ from app.api.analytics import router as analytics_router
 from app.api.admin import router as admin_router
 from app.api.medical_agent import router as agent_router
 from app.api.patient_portal import router as patient_portal_router
+from app.api.doctor_workspace import router as doctor_workspace_router
 
 from contextlib import asynccontextmanager
 
@@ -170,6 +171,7 @@ app.include_router(analytics_router, prefix=api_v1_prefix)
 app.include_router(admin_router, prefix=api_v1_prefix)
 app.include_router(agent_router, prefix=api_v1_prefix)
 app.include_router(patient_portal_router, prefix=api_v1_prefix)
+app.include_router(doctor_workspace_router, prefix=api_v1_prefix)
 
 
 if __name__ == "__main__":

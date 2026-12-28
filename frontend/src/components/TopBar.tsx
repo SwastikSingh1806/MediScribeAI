@@ -14,11 +14,12 @@ import {
 } from "lucide-react";
 
 import { api, type Patient } from "../api/client";
+import { VoiceCommandBar, type VoiceNavTarget } from "./VoiceCommandBar";
 
 interface TopBarProps {
   onOpenMobileSidebar: () => void;
   onSelectPatient?: (patient: Patient) => void;
-  onNavigateToTab?: (tab: "patients" | "consultation" | "dashboard") => void;
+  onNavigateToTab?: (tab: VoiceNavTarget) => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -179,8 +180,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {/* Right: Profile Menu with Theme Toggle */}
-      <div className="flex items-center gap-3">
+      {/* Right: Voice Command Control & Profile Menu */}
+      <div className="flex items-center gap-2.5">
+        {user?.role === "doctor" && (
+          <VoiceCommandBar onNavigate={onNavigateToTab} />
+        )}
         {/* Mobile sample data badge */}
         <span className="lg:hidden text-[9px] font-semibold bg-violet-950/50 text-violet-300 border border-violet-500/30 px-1.5 py-0.5 rounded-full font-mono">
           SYNTHETIC DEMO
