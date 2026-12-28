@@ -24,6 +24,7 @@ import {
 import { Elevated3DKPICard } from "../components/Elevated3DKPICard";
 import { DoctorApprovalLockIndicator } from "../components/DoctorApprovalLockIndicator";
 import { AnalyticsMetricCharts } from "../components/analytics/AnalyticsMetricCharts";
+import { AiPipelineAnalyticsPanel } from "../components/AiPipelineAnalyticsPanel";
 
 // Lazy loaded 3D WebGL components for optimized rendering
 const BenchmarkComparison3D = lazy(() =>
@@ -82,6 +83,10 @@ export const AnalyticsPage: React.FC = () => {
   // Stage D Evaluation Metrics (WER, fact coverage, etc.)
   const [evaluationMetrics, setEvaluationMetrics] = useState<any>(null);
 
+  // Live database-backed AI Pipeline Telemetry
+  const [pipelineTelemetry, setPipelineTelemetry] = useState<any>(null);
+  const [telemetryLoading, setTelemetryLoading] = useState<boolean>(true);
+
   // Ensemble Benchmark state (Stage 6 & 7)
   const [ensembleBenchmark, setEnsembleBenchmark] = useState<any>(null);
 
@@ -121,11 +126,12 @@ export const AnalyticsPage: React.FC = () => {
 
     const loadAll = async () => {
       try {
-        const [rlData, evalData, ensData, alData] = await Promise.allSettled([
+        const [rlData, evalData, ensData, alData, telData] = await Promise.allSettled([
           api.getRLBenchmarkResults(),
           api.getEvaluationAnalytics(),
           api.getEnsembleBenchmarkResults(),
-          api.getActiveLearningStats()
+          api.getActiveLearningStats(),
+          api.getAiPipelineTelemetry(),
         ]);
         if (!isSubscribed) return;
         if (rlData.status === "fulfilled") {
@@ -137,6 +143,7 @@ export const AnalyticsPage: React.FC = () => {
         }
         if (evalData.status === "fulfilled") setEvaluationMetrics(evalData.value);
         if (ensData.status === "fulfilled") setEnsembleBenchmark(ensData.value);
+        if (telData.status === "fulfilled") setPipelineTelemetry(telData.value);
         if (alData.status === "fulfilled") {
           setActiveLearningStats(alData.value);
           if (alData.value.config) {
@@ -150,6 +157,7 @@ export const AnalyticsPage: React.FC = () => {
         if (isSubscribed) {
           setIsRLLoading(false);
           setActiveLearningLoading(false);
+          setTelemetryLoading(false);
         }
       }
     };
@@ -305,15 +313,18 @@ export const AnalyticsPage: React.FC = () => {
         <DoctorApprovalLockIndicator status="locked" version={1} compact />
       </div>
 
+      {/* Live Database-Backed AI Pipeline Analytics */}
+      <AiPipelineAnalyticsPanel telemetry={pipelineTelemetry} loading={telemetryLoading} />
+
       {/* Benchmark Metric Cards: 3D Elevated Perspective Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Card 1: WER */}
         <Elevated3DKPICard
           title="Speech Transcription WER"
           value={
-            evaluationMetrics
-              ? `${evaluationMetrics.word_error_rate_wer_pct.toFixed(2)}% Clean / 7.4% Ambient`
-              : "0.00% Clean / 7.4% Ambient"
+            evaluationMetrics?.word_error_rate_wer_pct != null
+              ? `${evaluationMetrics.word_error_rate_wer_pct.toFixed(2)}% Measured`
+              : "Not evaluated yet"
           }
           subtitle={
             <span className="flex items-center gap-1 text-slate-400">

@@ -1026,6 +1026,9 @@ export const api = {
   getEvaluationAnalytics: () =>
     apiRequest<any>("/analytics/evaluation"),
 
+  getAiPipelineTelemetry: () =>
+    apiRequest<any>("/analytics/ai-pipeline-telemetry"),
+
   getDashboardInsights: () =>
     apiRequest<DashboardInsights>("/analytics/dashboard-insights"),
 

@@ -25,6 +25,194 @@ def get_project_root() -> str:
     return os.path.abspath(os.path.join(curr, "..", "..", ".."))
 
 
+@router.get("/ai-pipeline-telemetry")
+def get_ai_pipeline_telemetry(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Returns strictly measured, database-backed AI pipeline analytics (zero fabricated metrics).
+    - Doctors see aggregates strictly scoped to their own assigned consultations/patients.
+    - Administrators see platform-wide aggregates (zero patient PHI).
+    - Missing metrics return null instead of invented placeholder values.
+    """
+    from sqlalchemy import func
+    from app.core.observability import get_metrics_summary
+    from app.db.models import ClinicalNote, Document, Encounter, Patient, TranscriptionJob
+
+    enc_q = db.query(Encounter)
+    doc_q = db.query(Document)
+    note_q = db.query(ClinicalNote)
+    job_q = db.query(TranscriptionJob)
+
+    if current_user.role == "doctor":
+        enc_q = enc_q.filter(Encounter.doctor_id == current_user.id)
+        doc_q = doc_q.join(Patient, Document.patient_id == Patient.id).filter(
+            Patient.assigned_doctor_id == current_user.id
+        )
+        note_q = note_q.join(Encounter, ClinicalNote.encounter_id == Encounter.id).filter(
+            Encounter.doctor_id == current_user.id
+        )
+        job_q = job_q.join(Encounter, TranscriptionJob.encounter_id == Encounter.id).filter(
+            Encounter.doctor_id == current_user.id
+        )
+
+    # 1. Consultations processed
+    enc_status_rows = enc_q.with_entities(Encounter.status, func.count(Encounter.id)).group_by(Encounter.status).all()
+    enc_by_status = {str(k or "unknown"): int(v) for k, v in enc_status_rows}
+    total_consultations = sum(enc_by_status.values())
+
+    # 2. Transcription jobs & success rate
+    job_status_rows = job_q.with_entities(TranscriptionJob.status, func.count(TranscriptionJob.id)).group_by(TranscriptionJob.status).all()
+    job_by_status = {str(k or "unknown"): int(v) for k, v in job_status_rows}
+    total_jobs = sum(job_by_status.values())
+    completed_jobs = job_by_status.get("completed", 0)
+    failed_jobs = job_by_status.get("failed", 0)
+    finished_jobs = completed_jobs + failed_jobs
+    transcription_success_rate = round((completed_jobs / finished_jobs) * 100.0, 2) if finished_jobs > 0 else None
+
+    avg_job_dur = job_q.with_entities(func.avg(TranscriptionJob.duration_seconds)).scalar()
+    avg_processing_seconds = round(float(avg_job_dur), 2) if avg_job_dur is not None else None
+
+    # 3. OCR extraction confidence (real DB values only)
+    doc_status_rows = doc_q.with_entities(Document.status, func.count(Document.id)).group_by(Document.status).all()
+    doc_by_status = {str(k or "unknown"): int(v) for k, v in doc_status_rows}
+    total_docs = sum(doc_by_status.values())
+    conf_stats = doc_q.filter(Document.confidence_score.isnot(None)).with_entities(
+        func.count(Document.id),
+        func.avg(Document.confidence_score),
+        func.min(Document.confidence_score),
+        func.max(Document.confidence_score),
+    ).first()
+    conf_count = int(conf_stats[0] or 0)
+    ocr_avg_conf = round(float(conf_stats[1]), 2) if conf_stats[1] is not None else None
+    ocr_min_conf = round(float(conf_stats[2]), 2) if conf_stats[2] is not None else None
+    ocr_max_conf = round(float(conf_stats[3]), 2) if conf_stats[3] is not None else None
+
+    # 4. AI-generated note statistics
+    note_status_rows = note_q.with_entities(ClinicalNote.status, func.count(ClinicalNote.id)).group_by(ClinicalNote.status).all()
+    note_by_status = {str(k or "unknown"): int(v) for k, v in note_status_rows}
+    total_notes = sum(note_by_status.values())
+    mock_notes_count = note_q.filter(ClinicalNote.is_mock == True).count()
+    unique_note_encounters = note_q.with_entities(func.count(func.distinct(ClinicalNote.encounter_id))).scalar() or 0
+
+    approved_times = note_q.filter(
+        ClinicalNote.status == "approved",
+        ClinicalNote.approved_at.isnot(None),
+        ClinicalNote.created_at.isnot(None),
+    ).with_entities(ClinicalNote.created_at, ClinicalNote.approved_at).all()
+    turnarounds = [
+        (ap - cr).total_seconds() / 60.0
+        for cr, ap in approved_times
+        if ap >= cr and (ap - cr).total_seconds() / 60.0 <= 24 * 60
+    ]
+    avg_turnaround_min = round(sum(turnarounds) / len(turnarounds), 2) if turnarounds else None
+
+    # 5. Actual processing failures & error logs (zero PHI)
+    failed_job_rows = (
+        job_q.filter(TranscriptionJob.status == "failed")
+        .order_by(TranscriptionJob.created_at.desc())
+        .limit(20)
+        .all()
+    )
+    failed_job_logs = [
+        {
+            "id": str(j.id),
+            "encounter_id": str(j.encounter_id),
+            "model_size": j.model_size,
+            "error_message": j.error_message or "Unknown transcription failure",
+            "created_at": j.created_at.isoformat() if j.created_at else None,
+        }
+        for j in failed_job_rows
+    ]
+
+    # 6. Load real evaluation benchmark JSON files (never fabricate missing values)
+    repo_root = get_project_root()
+
+    def _read_eval_file(rel_path: str) -> Optional[Dict[str, Any]]:
+        full = os.path.join(repo_root, rel_path)
+        if not os.path.exists(full):
+            return None
+        try:
+            with open(full, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return None
+
+    eval_sum = _read_eval_file(os.path.join("docs", "evaluation_summary.json"))
+    clf = _read_eval_file(os.path.join("docs", "classifier_metrics.json"))
+    dip = _read_eval_file(os.path.join("docs", "dip_ocr_benchmark.json"))
+
+    sys_metrics = get_metrics_summary()
+
+    return {
+        "scope": "doctor_assigned_only" if current_user.role == "doctor" else "platform_aggregate",
+        "source": "live_database",
+        "consultations": {
+            "total": total_consultations,
+            "completed": enc_by_status.get("completed", 0),
+            "in_progress": enc_by_status.get("in_progress", 0),
+            "failed": enc_by_status.get("failed", 0),
+            "cancelled": enc_by_status.get("cancelled", 0),
+            "by_status": enc_by_status,
+        },
+        "transcriptions": {
+            "total_jobs": total_jobs,
+            "completed": completed_jobs,
+            "failed": failed_jobs,
+            "pending": job_by_status.get("pending", 0),
+            "processing": job_by_status.get("processing", 0),
+            "success_rate_pct": transcription_success_rate,
+            "avg_processing_seconds": avg_processing_seconds,
+        },
+        "ocr": {
+            "total_documents": total_docs,
+            "with_confidence_count": conf_count,
+            "avg_confidence_pct": ocr_avg_conf,
+            "min_confidence_pct": ocr_min_conf,
+            "max_confidence_pct": ocr_max_conf,
+            "by_status": doc_by_status,
+        },
+        "clinical_notes": {
+            "total": total_notes,
+            "draft": note_by_status.get("draft", 0),
+            "approved": note_by_status.get("approved", 0),
+            "mock_count": mock_notes_count,
+            "unique_encounters": int(unique_note_encounters),
+            "avg_approval_turnaround_minutes": avg_turnaround_min,
+        },
+        "failures": {
+            "failed_transcription_jobs_count": failed_jobs,
+            "failed_transcription_jobs": failed_job_logs,
+            "failed_encounters_count": enc_by_status.get("failed", 0),
+            "failed_documents_count": doc_by_status.get("failed", 0),
+            "http_error_rate_pct": sys_metrics.get("error_rate_percentage"),
+            "recent_http_errors": sys_metrics.get("recent_errors", [])[:10],
+        },
+        "benchmarks": {
+            "source": "evaluation_files",
+            "evaluation_summary": {
+                "available": eval_sum is not None,
+                "total_cases_evaluated": eval_sum.get("total_cases_evaluated") if eval_sum else None,
+                "word_error_rate_wer_pct": eval_sum.get("word_error_rate_wer_pct") if eval_sum else None,
+                "fact_coverage_pct": eval_sum.get("fact_coverage_pct") if eval_sum else None,
+                "unsupported_claim_rate_pct": eval_sum.get("unsupported_claim_rate_pct") if eval_sum else None,
+            },
+            "classifier_metrics": {
+                "available": clf is not None,
+                "test_accuracy_pct": clf.get("metadata", {}).get("test_accuracy_pct") if clf else None,
+                "test_macro_f1_pct": clf.get("metadata", {}).get("test_macro_f1_pct") if clf else None,
+            },
+            "dip_ocr_benchmark": {
+                "available": dip is not None,
+                "average_cer_before": dip.get("average_cer_before") if dip else None,
+                "average_cer_after": dip.get("average_cer_after") if dip else None,
+                "average_wer_reduction_gain_pct": dip.get("average_wer_reduction_gain_pct") if dip else None,
+            },
+        },
+    }
+
+
 @router.get("/evaluation")
 def get_evaluation_metrics(
     current_user: User = Depends(get_current_user)
