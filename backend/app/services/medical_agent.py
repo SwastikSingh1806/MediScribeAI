@@ -136,12 +136,56 @@ class ClinicalExaminationReport(BaseModel):
     provider_info: Dict[str, Any]
 
 
+SUPPORTED_CHAT_LANGUAGES: Dict[str, str] = {
+    "en": "English",
+    "hi": "Hindi (हिन्दी)",
+    "kn": "Kannada (ಕನ್ನಡ)",
+    "ta": "Tamil (தமிழ்)",
+    "te": "Telugu (తెలుగు)",
+    "mr": "Marathi (मराठी)",
+    "bn": "Bengali (বাংলা)",
+    "es": "Spanish (Español)",
+    "fr": "French (Français)",
+    "ar": "Arabic (العربية)",
+}
+
+SIMPLE_MEDICAL_GLOSSARY: Dict[str, str] = {
+    "hba1c": "HbA1c measures your average blood sugar level over the past 2 to 3 months. Normal is usually below 5.7%.",
+    "creatinine": "Creatinine is a waste product filtered by the kidneys. Higher levels can mean the kidneys are working harder or less efficiently.",
+    "egfr": "eGFR (estimated glomerular filtration rate) estimates how well your kidneys filter waste from blood; higher than 60 is generally healthy.",
+    "hypertension": "Hypertension means high blood pressure — the force of blood pushing against artery walls is consistently elevated.",
+    "leukocytosis": "Leukocytosis means an elevated white blood cell (WBC) count, often a sign of infection or inflammation.",
+    "anemia": "Anemia means low hemoglobin or red blood cells, reducing how much oxygen your blood carries and causing fatigue.",
+    "dyslipidemia": "Dyslipidemia means unhealthy blood fat levels, such as high LDL cholesterol or triglycerides.",
+    "tachycardia": "Tachycardia means a faster-than-normal resting heart rate (typically over 100 beats per minute).",
+    "bradycardia": "Bradycardia means a slower-than-normal resting heart rate (typically under 60 beats per minute).",
+    "neuropathy": "Neuropathy is nerve damage or irritation that can cause tingling, numbness, or pain (often in hands or feet).",
+    "edema": "Edema is swelling caused by excess fluid trapped in the body's tissues, commonly in the legs or ankles.",
+    "consolidation": "Consolidation on a lung X-ray means air sacs are filled with fluid or inflammation, commonly seen in pneumonia.",
+    "potassium": "Potassium is an essential mineral that helps muscles and the heart beat properly; both low and high levels need medical review.",
+    "troponin": "Troponin is a protein released when the heart muscle is stressed or injured and is checked urgently for chest pain.",
+}
+
+OFFLINE_LANGUAGE_PREFIX: Dict[str, str] = {
+    "hi": "[हिन्दी सारांश — ऑफलाइन मोड; पूर्ण अनुवाद के लिए LLM इंजन सक्षम करें]",
+    "kn": "[ಕನ್ನಡ ಸಾರಾಂಶ — ಆಫ್‌ಲೈನ್ ಮೋಡ್; ಪೂರ್ಣ ಅನುವಾದಕ್ಕಾಗಿ LLM ಎಂಜಿನ್ ಸಕ್ರಿಯಗೊಳಿಸಿ]",
+    "ta": "[தமிழ் சுருக்கம் — ஆஃப்லைன் பயன்முறை]",
+    "te": "[తెలుగు సారాంశం — ఆఫ్‌లైన్ మోడ్]",
+    "mr": "[मराठी सारांश — ऑफलाइन मोड]",
+    "bn": "[বাংলা সারাংশ — অফলাইন মোড]",
+    "es": "[Resumen en español — modo sin conexión]",
+    "fr": "[Résumé en français — mode hors ligne]",
+    "ar": "[ملخص بالعربية — وضع غير متصل]",
+}
+
+
 class MedicalAgentQueryRequest(BaseModel):
     question: str
     patient_id: Optional[str] = None
     encounter_id: Optional[str] = None
     document_id: Optional[str] = None
     record_context: Optional[str] = None
+    language: str = "en"
     provider: Optional[str] = None
     model: Optional[str] = None
 
@@ -150,6 +194,8 @@ class MedicalAgentQueryResponse(BaseModel):
     answer: str
     clinical_reasoning: str
     citations: List[str] = Field(default_factory=list)
+    sources: List[Dict[str, Any]] = Field(default_factory=list)
+    language: str = "en"
     suggested_follow_up_questions: List[str] = Field(default_factory=list)
     provider_info: Dict[str, Any]
 
@@ -527,30 +573,39 @@ Record Type Under Examination: {record_type.value}
         request: MedicalAgentQueryRequest
     ) -> MedicalAgentQueryResponse:
         """
-        Interactive clinical QA / diagnostic co-pilot query.
+        Interactive multilingual clinical QA / medical assistant query.
+        Grounded strictly in authorized patient records with simple-language terminology explanations.
         """
         prov, mod = self.llm_service._resolve_provider_and_model(request.provider, request.model)
         record_ctx = request.record_context or "No clinical record provided."
-        
-        sys_prompt = f"""You are Dr. MediScribe Sentinel, a Clinical AI Medical Records Examiner and Senior Diagnostic Consultant.
-You are assisting a licensed physician with medical record interpretation, differential diagnosis, and clinical risk evaluation.
+        lang_code = (request.language or "en").strip().lower()
+        lang_name = SUPPORTED_CHAT_LANGUAGES.get(lang_code, request.language or "English")
 
-Ground your answers strictly on the clinical record provided below. Cite specific evidence or quotes.
-If the clinical record lacks sufficient evidence to answer, state so clearly and recommend what diagnostic data should be gathered.
+        sys_prompt = f"""You are Dr. MediScribe Sentinel, an intelligent multilingual AI Medical Assistant and Clinical Records Examiner.
+You assist authorized doctors (and help explain findings in clear, simple language when requested).
 
-Clinical Record Context:
+Mandatory rules:
+1. Ground every patient-specific claim strictly in the Authorized Record Context below. Do not invent facts or lab values.
+2. When explaining medical terminology, use plain, everyday language alongside the medical term.
+3. Always include a short reminder that AI explanations are educational/decision-support and require licensed physician confirmation.
+4. Respond clearly in: {lang_name}.
+
+Authorized Record Context:
 \"\"\"
 {record_ctx}
 \"\"\"
 """
-        user_prompt = f"Physician Inquiry: {request.question}\nProvide clinical reasoning, direct answer, and evidence citations:"
+        user_prompt = f"User Question: {request.question}\nRespond in {lang_name}. Provide a direct answer, simple explanation of medical terms used, and reference specific documents/encounters from the context:"
 
         if prov == "mock":
-            answer, reasoning, citations, follow_ups = self._generate_mock_chat(request.question, record_ctx)
+            answer, reasoning, citations, follow_ups = self._generate_mock_chat(
+                request.question, record_ctx, language=lang_code
+            )
             return MedicalAgentQueryResponse(
                 answer=answer,
                 clinical_reasoning=reasoning,
                 citations=citations,
+                language=lang_code,
                 suggested_follow_up_questions=follow_ups,
                 provider_info={"provider": "mock", "model": DEFAULT_MODELS["mock"], "is_fallback": False}
             )
@@ -559,31 +614,34 @@ Clinical Record Context:
             resp_text, resolved_prov, resolved_mod = self.llm_service.call_llm(
                 sys_prompt, user_prompt, provider=prov, model=mod, json_mode=False
             )
-            # Extract quotes / citations if present in context
-            citations = [line.strip() for line in resp_text.split("\n") if "quote:" in line.lower() or "citation:" in line.lower() or "evidence:" in line.lower()]
+            citations = [line.strip() for line in resp_text.split("\n") if "quote:" in line.lower() or "citation:" in line.lower() or "evidence:" in line.lower() or "source:" in line.lower()]
             if not citations:
-                citations = [record_ctx[:120]]
+                citations = [record_ctx[:160]]
 
             follow_ups = [
-                "Are there any drug-drug interactions with current medications?",
-                "What follow-up laboratory workup should be ordered?",
-                "What are the high-priority differential diagnoses to rule out?"
+                "Summarize this patient's consultation history.",
+                "Explain any abnormal values from uploaded reports in simple language.",
+                "Are there any drug-drug interactions or allergy alerts?",
             ]
 
             return MedicalAgentQueryResponse(
                 answer=resp_text,
-                clinical_reasoning="Clinical assessment derived from medical record examination using active LLM engine.",
-                citations=citations[:3],
+                clinical_reasoning=f"Evidence-grounded response in {lang_name} using active LLM engine.",
+                citations=citations[:4],
+                language=lang_code,
                 suggested_follow_up_questions=follow_ups,
                 provider_info={"provider": resolved_prov, "model": resolved_mod, "is_fallback": False}
             )
         except Exception as e:
             logger.warning(f"Medical Agent query failed with {prov}/{mod}: {e}. Falling back to deterministic co-pilot.")
-            answer, reasoning, citations, follow_ups = self._generate_mock_chat(request.question, record_ctx)
+            answer, reasoning, citations, follow_ups = self._generate_mock_chat(
+                request.question, record_ctx, language=lang_code
+            )
             return MedicalAgentQueryResponse(
                 answer=f"{answer} (Offline AI Assistant note: {e})",
                 clinical_reasoning=reasoning,
                 citations=citations,
+                language=lang_code,
                 suggested_follow_up_questions=follow_ups,
                 provider_info={"provider": "mock", "model": DEFAULT_MODELS["mock"], "is_fallback": True}
             )
@@ -944,30 +1002,59 @@ Clinical Record Context:
             "evidence_grounding": list(dict.fromkeys(evidence_quotes))[:5] or [text[:80]]
         }
 
-    def _generate_mock_chat(self, question: str, context: str) -> Tuple[str, str, List[str], List[str]]:
-        """Generates grounded clinical response for chat in mock mode."""
+    def _generate_mock_chat(
+        self, question: str, context: str, language: str = "en"
+    ) -> Tuple[str, str, List[str], List[str]]:
+        """Generates grounded clinical response for chat in offline/mock mode."""
         q_lower = question.lower()
-        if "creatinine" in q_lower or "kidney" in q_lower or "renal" in q_lower:
+        lang_code = (language or "en").strip().lower()
+        matched_terms = [
+            f"• {term.upper()}: {desc}"
+            for term, desc in SIMPLE_MEDICAL_GLOSSARY.items()
+            if term in q_lower
+        ]
+
+        if matched_terms and any(w in q_lower for w in ("mean", "explain", "simple", "what is", "define", "term")):
+            answer = "Simple-language explanation:\n" + "\n".join(matched_terms)
+            reasoning = "Matched medical terms against the built-in plain-language clinical glossary."
+            citations = [context[:140]] if context else []
+        elif any(w in q_lower for w in ("history", "consult", "summary", "summarize", "visits", "previous")):
+            snippet = context[:700].strip() if context else "No consultation history available in context."
+            answer = f"Consultation & Record Summary (based on authorized records):\n{snippet}"
+            reasoning = "Aggregated authorized patient documents, clinical notes, and prescriptions."
+            citations = [line.strip() for line in context.splitlines() if line.strip().startswith(("DOCUMENT", "ENCOUNTER", "PATIENT:"))][:4] or [context[:140]]
+        elif "creatinine" in q_lower or "kidney" in q_lower or "renal" in q_lower:
             answer = "The clinical record indicates renal function evaluation. Elevated serum creatinine (> 1.2 mg/dL) or reduced eGFR reflects impaired glomerular filtration, warranting medication dosage adjustments and renal ultrasound."
             reasoning = "Renal parameters examined against baseline reference ranges."
-            citations = [context[:100]]
-        elif "metformin" in q_lower or "diabetes" in q_lower or "glucose" in q_lower:
-            answer = "Metformin is a first-line biguanide for type 2 diabetes. However, in patients with renal impairment (eGFR < 30 mL/min or elevated serum creatinine), it is contraindicated due to increased risk of lactic acidosis."
-            reasoning = "Pharmacological contraindication check based on renal clearance guidelines."
-            citations = [context[:100]]
+            citations = [context[:140]]
+        elif "metformin" in q_lower or "diabetes" in q_lower or "glucose" in q_lower or "hba1c" in q_lower:
+            answer = "Metformin is a first-line medicine for type 2 diabetes. In patients with reduced kidney function (eGFR < 30 mL/min or high creatinine), it requires careful review due to lactic acidosis risk. HbA1c reflects 2–3 month average blood sugar."
+            reasoning = "Pharmacological & glycemic check based on renal clearance guidelines."
+            citations = [context[:140]]
         elif "chest" in q_lower or "x-ray" in q_lower or "lung" in q_lower or "pneumonia" in q_lower:
-            answer = "Pulmonary findings in the record should be correlated with clinical symptoms (fever, cough, sputum production). Findings such as consolidation or infiltrates strongly favor bacterial pneumonia or inflammatory pneumonitis."
+            answer = "Pulmonary findings in the record should be correlated with clinical symptoms (fever, cough, sputum production). Findings such as consolidation (fluid-filled air sacs) favor bacterial pneumonia or inflammatory pneumonitis."
             reasoning = "Imaging-clinical correlation reasoning."
-            citations = [context[:100]]
+            citations = [context[:140]]
+        elif matched_terms:
+            answer = "Relevant medical terms in simple language:\n" + "\n".join(matched_terms)
+            reasoning = "Glossary lookup combined with authorized patient record context."
+            citations = [context[:140]]
         else:
-            answer = f"Based on Dr. MediScribe Sentinel's clinical review of the record: The documented clinical parameters were verified against standard clinical reference intervals. Clinical review of '{question}' suggests correlating with patient vitals, active medications, and confirmatory lab work."
+            answer = f"Based on Dr. MediScribe Sentinel's review of authorized records for '{question}': correlate the documented findings with vitals, active medications, and confirmatory lab work. Note: educational decision support only — confirm with your attending physician."
             reasoning = "Comprehensive clinical co-pilot assessment."
-            citations = [context[:100]]
+            citations = [context[:140]]
+
+        if lang_code != "en":
+            prefix = OFFLINE_LANGUAGE_PREFIX.get(
+                lang_code,
+                f"[Requested language: {SUPPORTED_CHAT_LANGUAGES.get(lang_code, lang_code)} — offline fallback]",
+            )
+            answer = f"{prefix}\n{answer}"
 
         follow_ups = [
-            "What additional diagnostics should be ordered for this patient?",
+            "Summarize this patient's consultation history.",
+            "Explain abnormal lab values from uploaded reports in simple language.",
             "Are there any drug-drug or drug-disease contraindications?",
-            "What are the top 3 differential diagnoses?"
         ]
         return answer, reasoning, citations, follow_ups
 

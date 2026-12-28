@@ -13,6 +13,7 @@ from app.services.medical_agent import (
     ClinicalExaminationReport,
     MedicalAgentQueryRequest,
     MedicalAgentQueryResponse,
+    SUPPORTED_CHAT_LANGUAGES,
 )
 from app.services.image_processing import ImageProcessingService
 from app.services.ocr import OCRService
@@ -37,6 +38,7 @@ class MedicalAgentQueryPayload(BaseModel):
     encounter_id: Optional[uuid.UUID] = Field(None, description="Target encounter ID")
     document_id: Optional[uuid.UUID] = Field(None, description="Target document ID")
     custom_record_context: Optional[str] = Field(None, description="Additional custom text context")
+    language: Optional[str] = Field("en", description="Response language code (en, hi, kn, ta, te, mr, bn, es, fr, ar)")
     provider: Optional[str] = None
     model: Optional[str] = None
 
@@ -63,6 +65,9 @@ def get_agent_capabilities():
             "Zero hallucination: Verbatim quote citation required for all findings & alerts.",
             "Triage stratification: Immediate flagging of critical panic values & surgical/cardiac red flags.",
             "Physician review mandatory: Outputs act as clinical decision support co-pilot."
+        ],
+        "supported_languages": [
+            {"code": code, "label": label} for code, label in SUPPORTED_CHAT_LANGUAGES.items()
         ],
         "providers": LLMService.get_supported_providers()
     }
@@ -391,51 +396,177 @@ def query_medical_agent_copilot(
     request: Request = None
 ):
     """
-    Interactive clinical co-pilot chat: Ask Dr. MediScribe Sentinel questions about a patient's records,
-    lab trajectories, drug interactions, or differential diagnoses.
+    Interactive multilingual medical chatbot & clinical co-pilot.
+    Enforces strict doctor-patient and admin clinical-access authorization, retrieves
+    authorized uploaded reports, consultation notes, and prescriptions, and returns
+    structured record sources alongside the answer.
     """
     context_parts: List[str] = []
+    sources: List[Dict[str, Any]] = []
+
+    def _check_patient_access(patient_obj: Patient, resource_type: str, resource_id: str) -> None:
+        if current_user.role == "doctor" and patient_obj.assigned_doctor_id != current_user.id:
+            record_audit(
+                db=db, user=current_user, action="UNAUTHORIZED_AGENT_QUERY",
+                resource_type=resource_type, resource_id=resource_id, request=request,
+                details={"reason": "patient_not_assigned"},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: You are not authorized to query this patient's records.",
+            )
+        if current_user.role == "admin" and not current_user.can_access_clinical_records:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Administrator lacks explicit clinical_records.read permission.",
+            )
 
     # 1. Custom context if provided
     if payload.custom_record_context:
         context_parts.append(payload.custom_record_context)
 
-    # 2. Document context
+    # 2. Specific uploaded document (authorized)
     if payload.document_id:
         doc = db.query(Document).filter(Document.id == payload.document_id).first()
-        if doc and doc.extracted_text:
-            context_parts.append(f"DOCUMENT ({doc.original_filename}):\n{doc.extracted_text}")
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found.")
+        doc_patient = db.query(Patient).filter(Patient.id == doc.patient_id).first()
+        if doc_patient:
+            _check_patient_access(doc_patient, "DOCUMENT", str(doc.id))
+        if doc.extracted_text:
+            context_parts.append(f"DOCUMENT ({doc.original_filename}):\n{doc.extracted_text[:2000]}")
+            sources.append({
+                "source_type": "document",
+                "id": str(doc.id),
+                "title": doc.original_filename,
+                "date": doc.created_at.strftime("%Y-%m-%d") if doc.created_at else None,
+                "excerpt": doc.extracted_text[:180].replace("\n", " "),
+            })
 
-    # 3. Encounter context
+    # 3. Specific encounter notes (authorized)
     if payload.encounter_id:
-        notes = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == payload.encounter_id).all()
+        enc = db.query(Encounter).filter(Encounter.id == payload.encounter_id).first()
+        if not enc:
+            raise HTTPException(status_code=404, detail="Encounter not found.")
+        enc_patient = db.query(Patient).filter(Patient.id == enc.patient_id).first()
+        if enc_patient:
+            _check_patient_access(enc_patient, "ENCOUNTER", str(enc.id))
+        notes = db.query(ClinicalNote).filter(ClinicalNote.encounter_id == enc.id).order_by(ClinicalNote.version.desc()).limit(1).all()
         for n in notes:
-            context_parts.append(f"ENCOUNTER NOTE:\nAssessment: {n.assessment}\nPlan: {n.treatment_plan}")
+            note_text = f"Chief Complaint: {n.chief_complaint or 'N/A'} | Assessment: {n.assessment or 'N/A'} | Plan: {n.treatment_plan or 'N/A'} | Follow-up: {n.follow_up or 'N/A'}"
+            context_parts.append(f"ENCOUNTER NOTE ({enc.created_at.strftime('%Y-%m-%d') if enc.created_at else 'N/A'}):\n{note_text}")
+            sources.append({
+                "source_type": "clinical_note",
+                "id": str(n.id),
+                "title": f"Clinical Note v{n.version} ({n.status})",
+                "date": n.created_at.strftime("%Y-%m-%d") if n.created_at else None,
+                "excerpt": note_text[:180],
+            })
 
-    # 4. Patient context
+    # 4. Full authorized patient record summary (reports + consultation history + prescriptions)
     if payload.patient_id:
         patient = db.query(Patient).filter(Patient.id == payload.patient_id).first()
-        if patient:
-            context_parts.append(f"PATIENT: {patient.first_name} {patient.last_name}, Allergies: {patient.known_allergies or 'None'}")
+        if not patient:
+            raise HTTPException(status_code=404, detail="Patient not found.")
+        _check_patient_access(patient, "PATIENT", str(patient.id))
+        context_parts.append(
+            f"PATIENT: {patient.first_name} {patient.last_name} (MRN: {patient.mrn}), "
+            f"DOB: {patient.date_of_birth}, Allergies: {patient.known_allergies or 'None documented'}"
+        )
+
+        # Uploaded reports
+        recent_docs = (
+            db.query(Document)
+            .filter(Document.patient_id == patient.id)
+            .order_by(Document.created_at.desc())
+            .limit(5)
+            .all()
+        )
+        for d in recent_docs:
+            if payload.document_id and d.id == payload.document_id:
+                continue
+            if d.extracted_text:
+                context_parts.append(f"DOCUMENT ({d.original_filename}):\n{d.extracted_text[:800]}")
+                sources.append({
+                    "source_type": "document",
+                    "id": str(d.id),
+                    "title": d.original_filename,
+                    "date": d.created_at.strftime("%Y-%m-%d") if d.created_at else None,
+                    "excerpt": d.extracted_text[:180].replace("\n", " "),
+                })
+
+        # Consultation history (latest 5 encounters)
+        recent_encs = (
+            db.query(Encounter)
+            .filter(Encounter.patient_id == patient.id)
+            .order_by(Encounter.created_at.desc())
+            .limit(5)
+            .all()
+        )
+        for enc in recent_encs:
+            if payload.encounter_id and enc.id == payload.encounter_id:
+                continue
+            note = (
+                db.query(ClinicalNote)
+                .filter(ClinicalNote.encounter_id == enc.id)
+                .order_by(ClinicalNote.version.desc())
+                .first()
+            )
+            enc_date = enc.created_at.strftime("%Y-%m-%d") if enc.created_at else "N/A"
+            if note:
+                note_summary = f"CC: {note.chief_complaint or '—'}; Assessment: {note.assessment or '—'}; Plan: {note.treatment_plan or '—'}; Follow-up: {note.follow_up or '—'}"
+                context_parts.append(f"ENCOUNTER ({enc_date}, {enc.status}): {note_summary}")
+                sources.append({
+                    "source_type": "clinical_note",
+                    "id": str(note.id),
+                    "title": f"Consultation Note ({enc_date})",
+                    "date": enc_date,
+                    "excerpt": note_summary[:180],
+                })
+            rx = (
+                db.query(Prescription)
+                .filter(Prescription.encounter_id == enc.id)
+                .order_by(Prescription.version.desc())
+                .first()
+            )
+            if rx and rx.items:
+                meds_txt = ", ".join(f"{it.medicine_name} {it.dose or ''}".strip() for it in rx.items[:6])
+                context_parts.append(f"PRESCRIPTION ({enc_date}, {rx.status}): {meds_txt}")
+                sources.append({
+                    "source_type": "prescription",
+                    "id": str(rx.id),
+                    "title": f"Prescription v{rx.version} ({enc_date})",
+                    "date": enc_date,
+                    "excerpt": meds_txt[:180],
+                })
 
     record_ctx = "\n\n".join(context_parts) if context_parts else "No specific record context supplied."
+    lang_code = (payload.language or "en").strip().lower()
 
     agent = get_medical_agent()
     req = MedicalAgentQueryRequest(
         question=payload.question,
         record_context=record_ctx,
+        language=lang_code,
         provider=payload.provider,
-        model=payload.model
+        model=payload.model,
     )
     resp = agent.query_agent(req)
+    resp.sources = sources
+    resp.language = lang_code
 
     record_audit(
         db=db,
         user=current_user,
         action="QUERY_AI_AGENT_COPILOT",
         resource_type="MEDICAL_AGENT_QUERY",
-        resource_id="query",
+        resource_id=str(payload.patient_id or payload.document_id or payload.encounter_id or "query"),
         request=request,
-        details={"question_preview": payload.question[:80], "provider": resp.provider_info.get("provider")}
+        details={
+            "question_preview": payload.question[:80],
+            "language": lang_code,
+            "sources_count": len(sources),
+            "provider": resp.provider_info.get("provider"),
+        },
     )
     return resp

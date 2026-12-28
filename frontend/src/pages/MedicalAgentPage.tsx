@@ -5,6 +5,7 @@ import {
   type ClinicalExaminationReport,
   type AIProviderInfo,
   type MedicalAgentQueryResponse,
+  type MedicalAgentSource,
   type TriageSeverity
 } from "../api/client";
 import {
@@ -90,12 +91,13 @@ export const MedicalAgentPage: React.FC = () => {
 
   // Co-Pilot Chat
   const [chatQuestion, setChatQuestion] = useState<string>("");
+  const [chatLanguage, setChatLanguage] = useState<string>("en");
   const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
-  const [chatMessages, setChatMessages] = useState<Array<{ sender: "user" | "agent"; text: string; citations?: string[]; reasoning?: string }>>([
+  const [chatMessages, setChatMessages] = useState<Array<{ sender: "user" | "agent"; text: string; citations?: string[]; sources?: MedicalAgentSource[]; reasoning?: string }>>([
     {
       sender: "agent",
-      text: "Hello, I am Dr. MediScribe Sentinel. I am your specialized Clinical AI Records Examiner and Diagnostic Decision Co-Pilot. You can ask me to evaluate abnormal labs, detect drug interactions, differentiate imaging findings, or analyze patient chart histories.",
+      text: "Hello, I am Dr. MediScribe Sentinel. I answer questions grounded in authorized uploaded reports, explain medical terms in simple language, summarize consultation history, and respond in English, Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Spanish, French, or Arabic.",
     }
   ]);
 
@@ -171,6 +173,7 @@ export const MedicalAgentPage: React.FC = () => {
         question: userMsg,
         patient_id: selectedPatientId || undefined,
         custom_record_context: contextText,
+        language: chatLanguage,
         provider: selectedProvider,
       });
 
@@ -184,6 +187,7 @@ export const MedicalAgentPage: React.FC = () => {
           sender: "agent",
           text: "",
           citations: res.citations,
+          sources: res.sources,
           reasoning: res.clinical_reasoning,
         }
       ]);
@@ -720,7 +724,24 @@ export const MedicalAgentPage: React.FC = () => {
                 <p className="text-[10px] text-slate-400">Streaming conversational clinical examiner • Verifiable evidence-grounded queries</p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Assistant response language"
+                value={chatLanguage}
+                onChange={(e) => setChatLanguage(e.target.value)}
+                className="bg-[#060c1d] border border-cyan-500/30 rounded-lg px-2 py-1 text-[11px] font-semibold text-cyan-200 focus:outline-none cursor-pointer"
+              >
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="kn">Kannada (ಕನ್ನಡ)</option>
+                <option value="ta">Tamil (தமிழ்)</option>
+                <option value="te">Telugu (తెలుగు)</option>
+                <option value="mr">Marathi (मराठी)</option>
+                <option value="bn">Bengali (বাংলা)</option>
+                <option value="es">Spanish (Español)</option>
+                <option value="fr">French (Français)</option>
+                <option value="ar">Arabic (العربية)</option>
+              </select>
               {isStreaming && (
                 <span className="text-[10px] text-cyan-400 font-mono flex items-center gap-1 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded-full animate-pulse">
                   <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
@@ -781,6 +802,26 @@ export const MedicalAgentPage: React.FC = () => {
                     </div>
                   )}
 
+                  {msg.sources && msg.sources.length > 0 && (
+                    <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
+                      <div className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+                        <FileText className="w-3 h-3" />
+                        <span>Patient Record Sources ({msg.sources.length})</span>
+                      </div>
+                      <div className="space-y-1">
+                        {msg.sources.map((src, sIdx) => (
+                          <div key={`${src.id}-${sIdx}`} className="text-[10px] bg-emerald-950/25 border border-emerald-500/20 p-2 rounded-lg space-y-0.5">
+                            <div className="flex items-center justify-between gap-2 font-mono">
+                              <span className="text-emerald-300 font-semibold">{src.title}</span>
+                              <span className="text-slate-500">{src.source_type}{src.date ? ` • ${src.date}` : ""}</span>
+                            </div>
+                            <div className="text-slate-400 italic truncate">{src.excerpt}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {msg.citations && msg.citations.length > 0 && (
                     <div className="pt-2 border-t border-white/[0.08] space-y-1">
                       <div className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
@@ -817,6 +858,27 @@ export const MedicalAgentPage: React.FC = () => {
           {/* Suggested Quick Prompt Pills */}
           <div className="p-3 border-t border-white/[0.08] bg-[#060c1d]/90 flex items-center gap-2 overflow-x-auto no-scrollbar">
             <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider whitespace-nowrap">Suggested Queries:</span>
+            <button
+              onClick={() => handleSendChat("Summarize this patient's consultation history and active medications.")}
+              className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-slate-300 whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileSearch className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Summarize History</span>
+            </button>
+            <button
+              onClick={() => handleSendChat("Explain HbA1c, creatinine, and leukocytosis in simple language.")}
+              className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-slate-300 whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
+              <span>Explain Terms</span>
+            </button>
+            <button
+              onClick={() => handleSendChat("What abnormal values appear in the uploaded medical reports?")}
+              className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-slate-300 whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Activity className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Uploaded Reports</span>
+            </button>
             <button
               onClick={() => handleSendChat("Are there any contraindications between the current medications and kidney function?")}
               className="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-slate-300 whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer"

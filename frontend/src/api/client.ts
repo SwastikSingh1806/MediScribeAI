@@ -315,10 +315,20 @@ export interface MedicalAgentCapabilities {
   providers: AIProviderInfo[];
 }
 
+export interface MedicalAgentSource {
+  source_type: "document" | "clinical_note" | "prescription" | string;
+  id: string;
+  title: string;
+  date?: string | null;
+  excerpt: string;
+}
+
 export interface MedicalAgentQueryResponse {
   answer: string;
   clinical_reasoning: string;
   citations: string[];
+  sources?: MedicalAgentSource[];
+  language?: string;
   suggested_follow_up_questions: string[];
   provider_info: {
     provider: string;
@@ -1115,6 +1125,7 @@ export const api = {
     encounter_id?: string;
     document_id?: string;
     custom_record_context?: string;
+    language?: string;
     provider?: string;
     model?: string;
   }) =>
