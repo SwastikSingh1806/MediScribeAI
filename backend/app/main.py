@@ -19,6 +19,7 @@ from app.api.audit import router as audit_router
 from app.api.ml_classifier import router as ml_router
 from app.api.analytics import router as analytics_router
 from app.api.admin import router as admin_router
+from app.api.admin_system import router as admin_system_router
 from app.api.medical_agent import router as agent_router
 from app.api.patient_portal import router as patient_portal_router
 from app.api.patient_assistant import router as patient_assistant_router
@@ -170,6 +171,7 @@ app.include_router(audit_router, prefix=api_v1_prefix)
 app.include_router(ml_router, prefix=api_v1_prefix)
 app.include_router(analytics_router, prefix=api_v1_prefix)
 app.include_router(admin_router, prefix=api_v1_prefix)
+app.include_router(admin_system_router, prefix=api_v1_prefix)
 app.include_router(agent_router, prefix=api_v1_prefix)
 app.include_router(patient_portal_router, prefix=api_v1_prefix)
 app.include_router(patient_assistant_router, prefix=api_v1_prefix)

@@ -3,8 +3,9 @@ import os
 import uuid
 from typing import Dict, Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -120,10 +121,27 @@ def get_admin_overview(
 
 @router.get("/users", response_model=List[Dict[str, Any]])
 def list_platform_users(
+    role: Optional[str] = Query(None, pattern="^(doctor|admin)$"),
+    approval_status: Optional[str] = Query(None, pattern="^(pending|approved|rejected)$"),
+    search: Optional[str] = Query(None, max_length=128),
     current_admin: User = Depends(require_role(["admin"])),
     db: Session = Depends(get_db),
 ):
-    users = db.query(User).order_by(User.created_at.desc()).all()
+    query = db.query(User)
+    if role:
+        query = query.filter(User.role == role)
+    if approval_status:
+        query = query.filter(User.approval_status == approval_status)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                User.full_name.ilike(pattern),
+                User.email.ilike(pattern),
+                User.license_number.ilike(pattern),
+            )
+        )
+    users = query.order_by(User.created_at.desc()).all()
     return [
         {
             "id": str(u.id),
@@ -153,6 +171,18 @@ def update_platform_user(
     target = db.query(User).filter(User.id == user_id).first()
     if not target:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    if target.id == current_admin.id:
+        if payload.is_active is False:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot suspend your own administrator account.",
+            )
+        if payload.role is not None and payload.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot demote your own administrator account.",
+            )
 
     changes: Dict[str, Any] = {}
     if payload.role is not None:
@@ -225,6 +255,7 @@ def update_platform_user(
 @router.get("/patients", response_model=List[Dict[str, Any]])
 def list_patient_accounts(
     request: Request,
+    search: Optional[str] = Query(None, max_length=128),
     current_admin: User = Depends(require_role(["admin"])),
     db: Session = Depends(get_db),
 ):
@@ -234,7 +265,19 @@ def list_patient_accounts(
     the administrator holds explicit `can_access_clinical_records` permission.
     """
     has_clinical = bool(current_admin.can_access_clinical_records)
-    patients = db.query(Patient).order_by(Patient.created_at.desc()).all()
+    query = db.query(Patient)
+    if search and search.strip():
+        pattern = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Patient.mrn.ilike(pattern),
+                Patient.first_name.ilike(pattern),
+                Patient.last_name.ilike(pattern),
+                Patient.email.ilike(pattern),
+                Patient.phone.ilike(pattern),
+            )
+        )
+    patients = query.order_by(Patient.created_at.desc()).all()
     doctor_map = {
         str(d.id): d.full_name
         for d in db.query(User).filter(User.role == "doctor").all()
