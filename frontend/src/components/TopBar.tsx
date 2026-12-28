@@ -183,7 +183,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Right: Voice Command Control & Profile Menu */}
       <div className="flex items-center gap-2.5">
         {user?.role === "doctor" && (
-          <VoiceCommandBar onNavigate={onNavigateToTab} />
+          <VoiceCommandBar onNavigate={onNavigateToTab} onSignOut={logout} />
         )}
         {/* Mobile sample data badge */}
         <span className="lg:hidden text-[9px] font-semibold bg-violet-950/50 text-violet-300 border border-violet-500/30 px-1.5 py-0.5 rounded-full font-mono">
