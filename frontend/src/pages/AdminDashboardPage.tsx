@@ -8,6 +8,7 @@ import {
   AdminAiPerformancePanel,
   AdminDatabasePanel,
 } from "../components/AdminSystemPanels";
+import { GlassSkeletonGrid } from "../components/PortalLoadingSkeleton";
 import {
   ShieldCheck,
   Users,
@@ -451,6 +452,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
         {/* Tab Content */}
         <div className="glass-panel rounded-2xl p-6 border border-violet-500/20 border-t-white/15 overflow-x-auto shadow-[0_20px_55px_-15px_rgba(109,40,217,0.2)]">
+          {isLoading && !overview ? (
+            <GlassSkeletonGrid cards={4} columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" label="Loading administrator dashboard" />
+          ) : (
           <AnimatePresence mode="wait">
             <motion.div
               key={tab}
@@ -793,6 +797,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               )}
             </motion.div>
           </AnimatePresence>
+          )}
         </div>
       </div>
     </div>

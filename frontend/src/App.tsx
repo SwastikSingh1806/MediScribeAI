@@ -19,6 +19,7 @@ import { MedicalAgentPage } from "./pages/MedicalAgentPage";
 import { PatientPortalPage } from "./pages/PatientPortalPage";
 import { AnimatePresence, motion } from "framer-motion";
 import { ClinicalErrorBoundary } from "./components/ClinicalErrorBoundary";
+import { PortalLoadingScreen } from "./components/PortalLoadingSkeleton";
 
 function normalizePath(path: string): string {
   if (!path || path === "/") return "/";
@@ -111,14 +112,7 @@ const MainLayout: React.FC = () => {
   }, [user, isLoading, pathname, navigate]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-10 h-10 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-400">Initializing MediScribe AI Console...</p>
-        </div>
-      </div>
-    );
+    return <PortalLoadingScreen message="Initializing MediScribe AI Console..." />;
   }
 
   // Dedicated unauthenticated portal & patient routes

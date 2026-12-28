@@ -222,3 +222,48 @@ select:focus-visible {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Unified Medical SaaS Polish Utilities */
+@keyframes shimmer-sweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.glass-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(99, 102, 241, 0.14) 50%,
+    rgba(6, 182, 212, 0.08) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 1.6s ease-in-out infinite;
+}
+
+.text-gradient-medical {
+  background: linear-gradient(90deg, #67e8f9 0%, #60a5fa 48%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn-medical-primary {
+  background: linear-gradient(135deg, #0891b2 0%, #2563eb 52%, #7c3aed 100%);
+  box-shadow: 0 10px 28px -8px rgba(59, 130, 246, 0.45),
+              0 1px 0 0 rgba(255, 255, 255, 0.18) inset;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s ease,
+              filter 0.18s ease;
+}
+
+.btn-medical-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 14px 34px -8px rgba(124, 58, 237, 0.5),
+              0 0 22px -4px rgba(6, 182, 212, 0.35),
+              0 1px 0 0 rgba(255, 255, 255, 0.24) inset;
+}

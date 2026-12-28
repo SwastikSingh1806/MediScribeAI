@@ -9,6 +9,7 @@ import {
   FileText,
   Cpu,
 } from "lucide-react";
+import { GlassSkeletonGrid } from "./PortalLoadingSkeleton";
 
 interface AiPipelineAnalyticsPanelProps {
   telemetry: any;
@@ -24,8 +25,9 @@ export const AiPipelineAnalyticsPanel: React.FC<AiPipelineAnalyticsPanelProps> =
 }) => {
   if (loading && !telemetry) {
     return (
-      <div className="glass-panel rounded-2xl p-5 border border-cyan-500/20 text-xs text-slate-400">
-        Loading live AI pipeline telemetry from database...
+      <div className="glass-panel rounded-2xl p-5 border border-cyan-500/20 space-y-3">
+        <div className="text-xs text-slate-400 font-medium">Loading live AI pipeline telemetry...</div>
+        <GlassSkeletonGrid cards={5} columns="grid-cols-2 lg:grid-cols-5" label="Loading live AI pipeline telemetry" />
       </div>
     );
   }
