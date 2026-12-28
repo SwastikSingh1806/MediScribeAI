@@ -338,3 +338,33 @@ class Appointment(Base):
 
     patient = relationship("Patient", backref="appointments")
     doctor = relationship("User", backref="doctor_appointments")
+
+
+class AdminPermission(Base):
+    """
+    Granular, auditable, revocable administrator permission grants.
+    Administrators have NO unrestricted clinical-record access by default;
+    explicit permissions (e.g. 'clinical_records.read') are tracked here with
+    who granted them, why, and optional expiration/revocation timestamps.
+    """
+    __tablename__ = "admin_permissions"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    admin_user_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    permission_key = Column(String(64), nullable=False, index=True)
+    granted_by_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True)
+    reason = Column(Text, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "permission_key IN ('clinical_records.read', 'users.manage', 'doctors.approve', 'patients.manage', 'audit_logs.read', 'settings.manage')",
+            name="check_admin_permission_key",
+        ),
+    )
+
+    admin_user = relationship("User", foreign_keys=[admin_user_id])
+    granted_by = relationship("User", foreign_keys=[granted_by_id])

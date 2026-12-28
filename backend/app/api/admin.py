@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.observability import get_metrics_summary
 from app.core.security import record_audit, require_role
-from app.db.models import AuditLog, ClinicalNote, Encounter, Patient, User
+from app.db.models import AdminPermission, AuditLog, ClinicalNote, Encounter, Patient, User
 from app.db.session import get_db
+from datetime import datetime, timezone
 
 router = APIRouter(prefix="/admin", tags=["Admin Observability & System Controls"])
 
@@ -171,6 +172,31 @@ def update_platform_user(
     if payload.can_access_clinical_records is not None:
         changes["can_access_clinical_records"] = payload.can_access_clinical_records
         target.can_access_clinical_records = payload.can_access_clinical_records
+        # Keep normalized admin_permissions table synchronized with explicit grant/revoke history
+        existing_grant = (
+            db.query(AdminPermission)
+            .filter(
+                AdminPermission.admin_user_id == target.id,
+                AdminPermission.permission_key == "clinical_records.read",
+                AdminPermission.is_active == True,
+                AdminPermission.revoked_at.is_(None),
+            )
+            .first()
+        )
+        if payload.can_access_clinical_records and not existing_grant:
+            db.add(
+                AdminPermission(
+                    id=uuid.uuid4(),
+                    admin_user_id=target.id,
+                    permission_key="clinical_records.read",
+                    granted_by_id=current_admin.id,
+                    reason="Granted via administrator governance console",
+                    is_active=True,
+                )
+            )
+        elif not payload.can_access_clinical_records and existing_grant:
+            existing_grant.is_active = False
+            existing_grant.revoked_at = datetime.now(timezone.utc)
 
     db.commit()
     db.refresh(target)

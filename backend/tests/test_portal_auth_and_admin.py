@@ -217,7 +217,7 @@ def test_logout_revokes_token_and_jobs_requires_auth(client):
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": ref}).status_code == 401
 
 
-def test_all_14_mediscribe_tables_have_rls_enabled():
+def test_all_15_mediscribe_tables_have_rls_enabled():
     from sqlalchemy import text
     db = SessionLocal()
     try:
@@ -229,10 +229,60 @@ def test_all_14_mediscribe_tables_have_rls_enabled():
             "users", "patients", "encounters", "audio_assets", "transcripts",
             "clinical_notes", "prescriptions", "prescription_items", "documents",
             "audit_logs", "transcription_jobs", "follow_up_reminders",
-            "doctor_feedback_samples", "appointments",
+            "doctor_feedback_samples", "appointments", "admin_permissions",
         }
         for tbl in expected_tables:
             assert tbl in rls_map, f"Missing table mediscribe.{tbl}"
             assert rls_map[tbl] is True, f"RLS not enabled on mediscribe.{tbl}"
     finally:
         db.close()
+
+
+def test_admin_permissions_grant_and_revoke_history(client, admin_token):
+    from app.db.models import AdminPermission
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    me = client.get("/api/v1/auth/me", headers=admin_headers).json()
+    admin_id = me["id"]
+
+    try:
+        grant = client.patch(
+            f"/api/v1/admin/users/{admin_id}",
+            headers=admin_headers,
+            json={"can_access_clinical_records": True},
+        )
+        assert grant.status_code == 200
+
+        db = SessionLocal()
+        active_row = (
+            db.query(AdminPermission)
+            .filter(
+                AdminPermission.admin_user_id == uuid.UUID(admin_id),
+                AdminPermission.permission_key == "clinical_records.read",
+                AdminPermission.is_active == True,
+            )
+            .first()
+        )
+        db.close()
+        assert active_row is not None
+
+        revoke = client.patch(
+            f"/api/v1/admin/users/{admin_id}",
+            headers=admin_headers,
+            json={"can_access_clinical_records": False},
+        )
+        assert revoke.status_code == 200
+        assert revoke.json()["can_access_clinical_records"] is False
+
+        db = SessionLocal()
+        revoked_row = db.query(AdminPermission).filter(AdminPermission.id == active_row.id).first()
+        assert revoked_row is not None
+        assert revoked_row.is_active is False
+        assert revoked_row.revoked_at is not None
+        db.close()
+    finally:
+        # Ensure admin returns to least-privilege default
+        client.patch(
+            f"/api/v1/admin/users/{admin_id}",
+            headers=admin_headers,
+            json={"can_access_clinical_records": False},
+        )
