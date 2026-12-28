@@ -1,13 +1,30 @@
 import React, { useState } from "react";
 import { useAuth } from "../store/authContext";
-import { Stethoscope, Lock, Mail, ShieldAlert, ShieldCheck, ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { API_BASE, type User } from "../api/client";
+import {
+  Stethoscope,
+  Lock,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  UserPlus,
+  BadgeCheck,
+} from "lucide-react";
 
 interface LoginPageProps {
   portalMode?: "doctor" | "admin";
   onBack?: () => void;
   onOpenRoleSelect?: () => void;
-  onAuthenticated?: () => void;
+  onAuthenticated?: (user?: User) => void;
 }
+
+type ActivePanel = "login" | "mfa" | "forgot" | "register";
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   portalMode,
@@ -15,23 +32,151 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onOpenRoleSelect,
   onAuthenticated,
 }) => {
-  const { login } = useAuth();
+  const { login, verifyMfa } = useAuth();
   const isAdminMode = portalMode === "admin";
   const isDoctorMode = portalMode === "doctor";
-  const [email, setEmail] = useState(isAdminMode ? "admin@mediscribe.local" : "doctor@mediscribe.local");
+
+  const [panel, setPanel] = useState<ActivePanel>("login");
+  const [email, setEmail] = useState(
+    isAdminMode ? "admin@mediscribe.local" : "doctor@mediscribe.local"
+  );
   const [password, setPassword] = useState(isAdminMode ? "Admin123!" : "Doctor123!");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // MFA state
+  const [mfaChallengeId, setMfaChallengeId] = useState<string>("");
+  const [mfaCode, setMfaCode] = useState<string>("");
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+
+  // Forgot / Reset state
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [resetIssued, setResetIssued] = useState(false);
+
+  // Doctor onboarding state
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regLicense, setRegLicense] = useState("");
+  const [regPassword, setRegPassword] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
     setIsLoading(true);
     try {
-      await login(email, password);
-      onAuthenticated?.();
+      const result = await login(email, password, rememberMe);
+      if (result.mfaRequired && result.challengeId) {
+        setMfaChallengeId(result.challengeId);
+        setDevOtpHint(result.devOtpHint || null);
+        setMfaCode("");
+        setPanel("mfa");
+        return;
+      }
+      onAuthenticated?.(result.user);
     } catch (err: any) {
       setError(err.detail || "Authentication failed. Check server status.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoading(true);
+    try {
+      const user = await verifyMfa(mfaChallengeId, mfaCode);
+      onAuthenticated?.(user);
+    } catch (err: any) {
+      setError(err.detail || "Invalid verification code.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not process reset request.");
+      setSuccessMsg(data.message || "Reset instructions issued.");
+      if (data.dev_reset_token) {
+        setResetToken(data.dev_reset_token);
+      }
+      setResetIssued(true);
+    } catch (err: any) {
+      setError(err?.message || "Reset request failed.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: resetToken.trim(), new_password: newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Could not reset password.");
+      setSuccessMsg("Password updated. You can now sign in with your new password.");
+      setResetIssued(false);
+      setNewPassword("");
+      setPanel("login");
+    } catch (err: any) {
+      setError(err?.message || "Password reset failed.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRegisterDoctor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/register-doctor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: regName.trim(),
+          email: regEmail.trim(),
+          license_number: regLicense.trim(),
+          password: regPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Registration failed.");
+      setSuccessMsg(
+        `Registration submitted for ${data.full_name}. Account status is 'pending' until an administrator approves verification.`
+      );
+      setRegName("");
+      setRegEmail("");
+      setRegLicense("");
+      setRegPassword("");
+      setPanel("login");
+    } catch (err: any) {
+      setError(err?.message || "Doctor registration failed.");
     } finally {
       setIsLoading(false);
     }
@@ -40,6 +185,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const selectDemoUser = (demoEmail: string) => {
     setEmail(demoEmail);
     setPassword(demoEmail.startsWith("admin") ? "Admin123!" : "Doctor123!");
+    setError(null);
   };
 
   const headingTitle = isAdminMode
@@ -55,23 +201,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     : "Provider Authentication";
 
   const subtitle = isAdminMode
-    ? "Manage doctors, patients, users, system settings, and platform analytics"
+    ? "Secure platform governance, approvals, analytics, and audit oversight"
     : isDoctorMode
     ? "Manage consultations, AI clinical notes, prescriptions, and patient records"
     : "Clinical Ambient Documentation & Scribe Assistant";
 
   const buttonLabel = isAdminMode
-    ? "Sign In to Admin Console"
+    ? "Secure Admin Login"
     : isDoctorMode
-    ? "Sign In to Doctor Portal"
+    ? "Secure Doctor Login"
     : "Sign In to Clinical Console";
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#030712] relative overflow-hidden text-slate-100 font-sans selection:bg-violet-600/30 selection:text-cyan-200">
-      {/* Ambient Lighting & High-Tech Medical Matrix Depth */}
       <div className="fixed inset-0 bg-tech-grid opacity-30 pointer-events-none z-0" aria-hidden="true" />
-      <div className="fixed -top-48 -left-48 w-[600px] h-[600px] rounded-full bg-violet-600/15 blur-[140px] pointer-events-none z-0 animate-pulse-subtle" aria-hidden="true" />
-      <div className="fixed -bottom-48 -right-48 w-[600px] h-[600px] rounded-full bg-cyan-500/12 blur-[150px] pointer-events-none z-0" aria-hidden="true" />
+      <div
+        className={`fixed -top-48 -left-48 w-[600px] h-[600px] rounded-full blur-[140px] pointer-events-none z-0 animate-pulse-subtle ${
+          isAdminMode ? "bg-violet-600/18" : "bg-cyan-500/14"
+        }`}
+        aria-hidden="true"
+      />
+      <div
+        className={`fixed -bottom-48 -right-48 w-[600px] h-[600px] rounded-full blur-[150px] pointer-events-none z-0 ${
+          isAdminMode ? "bg-indigo-600/14" : "bg-violet-600/12"
+        }`}
+        aria-hidden="true"
+      />
 
       <div className="max-w-md w-full relative z-10">
         {onBack && (
@@ -91,12 +246,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         )}
 
         {/* Header Branding */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-7">
           <div
             className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl shadow-2xl mb-4 ring-1 ring-white/20 ${
               isAdminMode
                 ? "bg-gradient-to-tr from-violet-600 via-purple-600 to-indigo-500 shadow-violet-600/35"
-                : "bg-gradient-to-tr from-violet-600 via-indigo-600 to-cyan-500 shadow-violet-600/30"
+                : "bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-500 shadow-cyan-600/30"
             }`}
           >
             {isAdminMode ? (
@@ -109,124 +264,367 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {headingTitle}
           </h1>
           <p className="text-sm text-slate-400 mt-1">{subtitle}</p>
-          <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-950/60 text-cyan-300 border border-violet-500/30 shadow-[0_0_12px_rgba(139,92,246,0.2)]">
-            <ShieldAlert className="w-3.5 h-3.5 text-cyan-400" />
-            <span>AI Drafts Only • Doctor Verification Mandate</span>
+          <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-950/60 text-cyan-300 border border-violet-500/30">
+            {isAdminMode ? (
+              <>
+                <Lock className="w-3 h-3 text-violet-300" />
+                <span>Explicit Clinical Permissions • Audited Access</span>
+              </>
+            ) : (
+              <>
+                <BadgeCheck className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Verified Medical Access • AI Drafts Only</span>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Card Form */}
+        {/* Main Glass Panel */}
         <div className="glass-panel border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-          <h2 className="text-lg font-bold text-white mb-4">{formHeading}</h2>
-
           {error && (
-            <div className="mb-4 p-3.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs flex items-start gap-2.5 shadow-sm">
+            <div className="mb-4 p-3.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-xs flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Clinical Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="doctor@hospital.org"
-                  className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-violet-500/30 transition-all shadow-inner"
-                />
-              </div>
+          {successMsg && (
+            <div className="mb-4 p-3.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>{successMsg}</span>
             </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-violet-500/30 transition-all shadow-inner"
-                />
-              </div>
-            </div>
+          {panel === "login" && (
+            <>
+              <h2 className="text-lg font-bold text-white mb-4">{formHeading}</h2>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 hover:from-violet-500 hover:to-blue-500 text-white font-bold text-sm shadow-xl shadow-violet-600/30 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
-            >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>{buttonLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    {isAdminMode ? "Administrator Email" : "Registered Email"}
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                    <input
+                      type="text"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={isAdminMode ? "admin@mediscribe.local" : "doctor@hospital.org"}
+                      className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-violet-500/30 transition-all shadow-inner"
+                    />
+                  </div>
+                </div>
 
-          {/* Quick Demo Logins */}
-          <div className="mt-6 pt-5 border-t border-white/[0.08]">
-            <p className="text-xs font-semibold text-slate-400 mb-2.5">Quick Demo Accounts (Synthetic):</p>
-            <div className="space-y-1.5">
-              {!isAdminMode && (
-                <>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl pl-10 pr-11 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-violet-500/30 transition-all shadow-inner"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-2.5 p-1 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  {!isAdminMode ? (
+                    <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500/30"
+                      />
+                      <span>Remember me</span>
+                    </label>
+                  ) : (
+                    <span className="text-slate-500 flex items-center gap-1">
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Optional MFA/OTP ready</span>
+                    </span>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => selectDemoUser("doctor@mediscribe.local")}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                      email === "doctor@mediscribe.local"
-                        ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200 shadow-md shadow-violet-950/40"
-                        : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
-                    }`}
+                    onClick={() => {
+                      setError(null);
+                      setSuccessMsg(null);
+                      setForgotEmail(email);
+                      setResetIssued(false);
+                      setPanel("forgot");
+                    }}
+                    className="text-cyan-400 hover:text-cyan-300 font-medium cursor-pointer"
                   >
-                    <span>Dr. Sarah Chen, MD (Primary Doctor)</span>
-                    {email === "doctor@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                    Forgot password?
                   </button>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => selectDemoUser("dr.smith@mediscribe.local")}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                      email === "dr.smith@mediscribe.local"
-                        ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200 shadow-md shadow-violet-950/40"
-                        : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
-                    }`}
-                  >
-                    <span>Dr. James Smith, MD (Doctor B - Isolation Test)</span>
-                    {email === "dr.smith@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
-                  </button>
-                </>
-              )}
-
-              {!isDoctorMode && (
                 <button
-                  type="button"
-                  onClick={() => selectDemoUser("admin@mediscribe.local")}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
-                    email === "admin@mediscribe.local"
-                      ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200 shadow-md shadow-violet-950/40"
-                      : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
+                  type="submit"
+                  disabled={isLoading}
+                  className={`w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r text-white font-bold text-sm shadow-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer ${
+                    isAdminMode
+                      ? "from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-violet-600/30"
+                      : "from-cyan-600 via-blue-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 shadow-cyan-600/25"
                   }`}
                 >
-                  <span>Clinical Administrator (Audit Log Viewer)</span>
-                  {email === "admin@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                  {isLoading ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>{buttonLabel}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
+              </form>
+
+              {isDoctorMode && (
+                <div className="mt-4 pt-4 border-t border-white/[0.08] flex items-center justify-between text-xs">
+                  <span className="text-slate-400">New clinician onboarding?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null);
+                      setSuccessMsg(null);
+                      setPanel("register");
+                    }}
+                    className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 font-semibold cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Request Doctor Account</span>
+                  </button>
+                </div>
               )}
+
+              {/* Quick Demo Logins */}
+              <div className="mt-5 pt-4 border-t border-white/[0.08]">
+                <p className="text-xs font-semibold text-slate-400 mb-2.5">Quick Demo Accounts (Synthetic):</p>
+                <div className="space-y-1.5">
+                  {!isAdminMode && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => selectDemoUser("doctor@mediscribe.local")}
+                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
+                          email === "doctor@mediscribe.local"
+                            ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
+                            : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
+                        }`}
+                      >
+                        <span>Dr. Sarah Chen, MD (Primary Doctor)</span>
+                        {email === "doctor@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectDemoUser("dr.smith@mediscribe.local")}
+                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
+                          email === "dr.smith@mediscribe.local"
+                            ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
+                            : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
+                        }`}
+                      >
+                        <span>Dr. James Smith, MD (Doctor B - Isolation Test)</span>
+                        {email === "dr.smith@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                      </button>
+                    </>
+                  )}
+                  {!isDoctorMode && (
+                    <button
+                      type="button"
+                      onClick={() => selectDemoUser("admin@mediscribe.local")}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer ${
+                        email === "admin@mediscribe.local"
+                          ? "bg-violet-950/60 border border-violet-500/60 text-cyan-200"
+                          : "bg-[#060c1d]/60 hover:bg-[#080f24] border border-white/10 text-slate-300"
+                      }`}
+                    >
+                      <span>Clinical Administrator (Audit & Governance)</span>
+                      {email === "admin@mediscribe.local" && <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {panel === "mfa" && (
+            <form onSubmit={handleMfaSubmit} className="space-y-4">
+              <div className="flex items-center gap-2 text-cyan-300">
+                <KeyRound className="w-5 h-5" />
+                <h2 className="text-lg font-bold text-white">MFA / OTP Verification</h2>
+              </div>
+              <p className="text-xs text-slate-400">
+                Enter the 6-digit verification code for <span className="text-white font-medium">{email}</span>.
+              </p>
+              {devOtpHint && (
+                <div className="p-2.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs font-mono">
+                  Dev OTP Hint: <span className="font-bold">{devOtpHint}</span>
+                </div>
+              )}
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="123456"
+                className="w-full tracking-[0.5em] text-center font-mono text-lg bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-cyan-500"
+              />
+              <button
+                type="submit"
+                disabled={isLoading || mfaCode.length !== 6}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
+              >
+                {isLoading ? "Verifying..." : "Verify & Continue"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanel("login")}
+                className="w-full text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Cancel and return to sign in
+              </button>
+            </form>
+          )}
+
+          {panel === "forgot" && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white">Reset Password</h2>
+              {!resetIssued ? (
+                <form onSubmit={handleForgotSubmit} className="space-y-3">
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Enter your registered email"
+                    className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-semibold text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {isLoading ? "Sending..." : "Request Reset Token"}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleResetSubmit} className="space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    placeholder="Paste reset token"
+                    className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-500"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password (min 8 chars)"
+                    className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-semibold text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {isLoading ? "Updating..." : "Update Password"}
+                  </button>
+                </form>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPanel("login");
+                  setError(null);
+                }}
+                className="w-full text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Back to sign in
+              </button>
             </div>
-          </div>
+          )}
+
+          {panel === "register" && (
+            <form onSubmit={handleRegisterDoctor} className="space-y-3.5">
+              <h2 className="text-lg font-bold text-white">Doctor Onboarding Request</h2>
+              <p className="text-xs text-slate-400">
+                New clinician accounts require administrator verification and approval before login.
+              </p>
+              <input
+                type="text"
+                required
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+                placeholder="Full Name (e.g. Dr. Priya Nair, MD)"
+                className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+              <input
+                type="email"
+                required
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                placeholder="Clinical Email"
+                className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+              <input
+                type="text"
+                required
+                value={regLicense}
+                onChange={(e) => setRegLicense(e.target.value)}
+                placeholder="Medical License Number (e.g. MD-IND-98211)"
+                className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                placeholder="Password (min 8 characters)"
+                className="w-full bg-[#060c1d]/90 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+              />
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold text-sm cursor-pointer disabled:opacity-50"
+              >
+                {isLoading ? "Submitting..." : "Submit Verification Request"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPanel("login");
+                  setError(null);
+                }}
+                className="w-full text-xs text-slate-400 hover:text-white cursor-pointer"
+              >
+                Back to sign in
+              </button>
+            </form>
+          )}
         </div>
 
         {onOpenRoleSelect && (
@@ -246,9 +644,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
         )}
 
-        {/* Footer Notice */}
-        <p className="text-center text-xs text-slate-500 mt-6 font-mono">
-          Phase 1 Foundation • Full-Stack Healthcare Software Architecture Prototype
+        <p className="text-center text-xs text-slate-500 mt-5 font-mono">
+          MediScribe AI • Role-Isolated Healthcare Platform
         </p>
       </div>
     </div>

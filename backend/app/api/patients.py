@@ -122,6 +122,32 @@ def get_patient(
             detail="Forbidden: You do not have permission to access this patient's medical record"
         )
 
+    # Administrators require explicit clinical-record permission before viewing sensitive patient records
+    if current_user.role == "admin":
+        if not getattr(current_user, "can_access_clinical_records", False):
+            record_audit(
+                db=db,
+                user=current_user,
+                action="ADMIN_CLINICAL_ACCESS_DENIED",
+                resource_type="PATIENT",
+                resource_id=str(patient_id),
+                request=request,
+                details={"reason": "Explicit clinical record access permission not granted"}
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: Administrators require explicit clinical record access permission."
+            )
+        record_audit(
+            db=db,
+            user=current_user,
+            action="ADMIN_CLINICAL_RECORD_ACCESS",
+            resource_type="PATIENT",
+            resource_id=str(patient_id),
+            request=request,
+            details={"patient_mrn": patient.mrn}
+        )
+
     encounters = db.query(Encounter).filter(Encounter.patient_id == patient.id).order_by(Encounter.encounter_date.desc()).all()
     teaser_list = [EncounterTeaser.model_validate(e) for e in encounters]
 

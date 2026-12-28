@@ -367,6 +367,31 @@ def get_patient_health_records(
             detail="Access denied: You are not the assigned physician for this patient."
         )
 
+    if role == "admin":
+        if not getattr(actor["user"], "can_access_clinical_records", False):
+            record_audit(
+                db=db,
+                user=actor["user"],
+                action="ADMIN_CLINICAL_ACCESS_DENIED",
+                resource_type="PATIENT",
+                resource_id=str(patient.id),
+                request=request,
+                details={"reason": "Administrator lacks explicit clinical record access permission"}
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: Administrators require explicit clinical record access permission."
+            )
+        record_audit(
+            db=db,
+            user=actor["user"],
+            action="ADMIN_CLINICAL_RECORD_ACCESS",
+            resource_type="PATIENT",
+            resource_id=str(patient.id),
+            request=request,
+            details={"patient_mrn": patient.mrn}
+        )
+
     # 1. Fetch Approved Clinical Notes (Strict Clinical Rule: Unapproved AI drafts are hidden)
     notes_query = (
         db.query(ClinicalNote, Encounter, User)
@@ -647,3 +672,334 @@ def cancel_appointment(
         notes=appointment.notes,
         created_at=appointment.created_at
     )
+
+
+# -------------------------------------------------------------
+# Patient Email/Phone + Password Auth, Onboarding & Profile
+# -------------------------------------------------------------
+
+import secrets as _secrets
+import time as _time
+from sqlalchemy import or_ as _or
+from app.core.security import get_password_hash, verify_password
+
+_PATIENT_RESET_TOKENS: Dict[str, Dict[str, Any]] = {}
+
+
+def _is_non_prod_env() -> bool:
+    return (settings.ENVIRONMENT or "development").lower().strip() in ("development", "dev", "local", "test", "testing")
+
+
+class PatientPasswordLoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=255, description="Registered email or phone number")
+    password: str = Field(..., min_length=1, max_length=128)
+    remember_me: bool = False
+
+
+class PatientRegisterRequest(BaseModel):
+    first_name: str = Field(..., min_length=1, max_length=128)
+    last_name: str = Field(..., min_length=1, max_length=128)
+    email: str = Field(..., min_length=5, max_length=255)
+    phone: Optional[str] = Field(None, max_length=32)
+    date_of_birth: str = Field(..., description="YYYY-MM-DD")
+    gender: str = Field("other", max_length=32)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class PatientProfileUpdateRequest(BaseModel):
+    email: Optional[str] = Field(None, max_length=255)
+    phone: Optional[str] = Field(None, max_length=32)
+    emergency_contact: Optional[str] = Field(None, max_length=128)
+    new_password: Optional[str] = Field(None, min_length=8, max_length=128)
+
+
+class PatientForgotPasswordRequest(BaseModel):
+    identifier: str = Field(..., min_length=3, max_length=255)
+
+
+class PatientResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+def _patient_summary(patient: Patient) -> PatientInfoSummary:
+    return PatientInfoSummary(
+        id=patient.id,
+        mrn=patient.mrn,
+        first_name=patient.first_name,
+        last_name=patient.last_name,
+        full_name=f"{patient.first_name} {patient.last_name}",
+        date_of_birth=patient.date_of_birth,
+        gender=patient.gender,
+        phone=patient.phone,
+        known_allergies=patient.known_allergies,
+    )
+
+
+@router.post("/auth/register", response_model=PatientLoginResponse, status_code=status.HTTP_201_CREATED)
+def register_patient_account(
+    payload: PatientRegisterRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"patient_register:{ip}", max_requests=10, window_seconds=300)
+
+    clean_email = payload.email.strip().lower()
+    if "@" not in clean_email:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter a valid email address.")
+
+    try:
+        dob = date.fromisoformat(payload.date_of_birth.strip())
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid date_of_birth format. Expected YYYY-MM-DD.")
+
+    if db.query(Patient).filter(Patient.email.ilike(clean_email)).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A patient account with this email already exists.")
+
+    mrn = f"MRN-{_secrets.randbelow(900000) + 100000}"
+    while db.query(Patient).filter(Patient.mrn == mrn).first():
+        mrn = f"MRN-{_secrets.randbelow(900000) + 100000}"
+
+    patient = Patient(
+        id=uuid.uuid4(),
+        assigned_doctor_id=None,
+        mrn=mrn,
+        first_name=payload.first_name.strip(),
+        last_name=payload.last_name.strip(),
+        date_of_birth=dob,
+        gender=payload.gender.strip().lower() or "other",
+        phone=payload.phone.strip() if payload.phone else None,
+        email=clean_email,
+        hashed_password=get_password_hash(payload.password),
+        notifications_json=[
+            {
+                "id": str(uuid.uuid4()),
+                "title": "Welcome to MediScribe AI Patient Portal",
+                "message": f"Your personal health account ({mrn}) is ready.",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "read": False,
+            }
+        ],
+        is_synthetic=True,
+    )
+    db.add(patient)
+    db.commit()
+    db.refresh(patient)
+
+    token = _create_patient_access_token(
+        {
+            "sub": str(patient.id),
+            "role": "patient",
+            "patient_id": str(patient.id),
+            "mrn": patient.mrn,
+            "full_name": f"{patient.first_name} {patient.last_name}",
+        },
+        expires_delta=timedelta(hours=24),
+    )
+
+    record_audit(
+        db=db,
+        user=None,
+        action="PATIENT_REGISTERED",
+        resource_type="PATIENT",
+        resource_id=str(patient.id),
+        request=request,
+        details={"patient_mrn": patient.mrn, "email": clean_email},
+    )
+
+    return PatientLoginResponse(access_token=token, token_type="bearer", patient=_patient_summary(patient))
+
+
+@router.post("/auth/login", response_model=PatientLoginResponse)
+def patient_login_with_password(
+    payload: PatientPasswordLoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"patient_login:{ip}", max_requests=10, window_seconds=60)
+
+    ident = payload.identifier.strip()
+    patient = db.query(Patient).filter(
+        _or(Patient.email.ilike(ident), Patient.phone == ident)
+    ).first()
+
+    if not patient or not patient.hashed_password or not verify_password(payload.password, patient.hashed_password):
+        record_audit(
+            db=db,
+            user=None,
+            action="PATIENT_LOGIN_FAILED",
+            resource_type="PATIENT",
+            resource_id=ident,
+            request=request,
+            details={"reason": "Invalid credentials"},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email/phone or password.",
+        )
+
+    ttl = timedelta(days=30) if payload.remember_me else timedelta(hours=24)
+    token = _create_patient_access_token(
+        {
+            "sub": str(patient.id),
+            "role": "patient",
+            "patient_id": str(patient.id),
+            "mrn": patient.mrn,
+            "full_name": f"{patient.first_name} {patient.last_name}",
+        },
+        expires_delta=ttl,
+    )
+    record_audit(
+        db=db,
+        user=None,
+        action="PATIENT_LOGIN_SUCCESS",
+        resource_type="PATIENT",
+        resource_id=str(patient.id),
+        request=request,
+        details={"patient_mrn": patient.mrn, "remember_me": payload.remember_me},
+    )
+    return PatientLoginResponse(access_token=token, token_type="bearer", patient=_patient_summary(patient))
+
+
+@router.post("/auth/forgot-password")
+def patient_forgot_password(
+    payload: PatientForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    check_rate_limit(f"patient_forgot:{ip}", max_requests=10, window_seconds=300)
+
+    now = _time.time()
+    for k in [k for k, v in _PATIENT_RESET_TOKENS.items() if v["expires_at"] <= now]:
+        _PATIENT_RESET_TOKENS.pop(k, None)
+
+    ident = payload.identifier.strip()
+    patient = db.query(Patient).filter(
+        _or(Patient.email.ilike(ident), Patient.phone == ident)
+    ).first()
+    dev_token = None
+    if patient:
+        tok = _secrets.token_urlsafe(24)
+        _PATIENT_RESET_TOKENS[tok] = {"patient_id": str(patient.id), "expires_at": now + 900}
+        if _is_non_prod_env():
+            dev_token = tok
+
+    resp: Dict[str, Any] = {
+        "message": "If a patient account matches those details, reset instructions have been issued."
+    }
+    if dev_token:
+        resp["dev_reset_token"] = dev_token
+    return resp
+
+
+@router.post("/auth/reset-password")
+def patient_reset_password(
+    payload: PatientResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    now = _time.time()
+    entry = _PATIENT_RESET_TOKENS.pop(payload.token, None)
+    if not entry or entry["expires_at"] <= now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Reset token is invalid or expired.")
+
+    patient = db.query(Patient).filter(Patient.id == uuid.UUID(entry["patient_id"])).first()
+    if not patient:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient account not found.")
+
+    patient.hashed_password = get_password_hash(payload.new_password)
+    db.commit()
+    record_audit(
+        db=db,
+        user=None,
+        action="PATIENT_PASSWORD_RESET",
+        resource_type="PATIENT",
+        resource_id=str(patient.id),
+        request=request,
+        details={"patient_mrn": patient.mrn},
+    )
+    return {"message": "Password reset successfully."}
+
+
+@router.get("/profile")
+def get_patient_profile(
+    actor: Dict[str, Any] = Depends(require_portal_actor),
+    db: Session = Depends(get_db),
+):
+    if actor["role"] != "patient":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Patient session required.")
+    patient = db.query(Patient).filter(Patient.id == actor["patient_id"]).first()
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+
+    assigned_doctor = None
+    if patient.assigned_doctor_id:
+        doc = db.query(User).filter(User.id == patient.assigned_doctor_id).first()
+        if doc:
+            assigned_doctor = {
+                "id": str(doc.id),
+                "full_name": doc.full_name,
+                "email": doc.email,
+                "license_number": doc.license_number,
+            }
+
+    return {
+        "id": str(patient.id),
+        "mrn": patient.mrn,
+        "first_name": patient.first_name,
+        "last_name": patient.last_name,
+        "full_name": f"{patient.first_name} {patient.last_name}",
+        "date_of_birth": str(patient.date_of_birth),
+        "gender": patient.gender,
+        "email": patient.email,
+        "phone": patient.phone,
+        "emergency_contact": patient.emergency_contact,
+        "known_allergies": patient.known_allergies,
+        "assigned_doctor": assigned_doctor,
+        "notifications": patient.notifications_json or [],
+    }
+
+
+@router.patch("/profile")
+def update_patient_profile(
+    payload: PatientProfileUpdateRequest,
+    request: Request,
+    actor: Dict[str, Any] = Depends(require_portal_actor),
+    db: Session = Depends(get_db),
+):
+    if actor["role"] != "patient":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Patient session required.")
+    patient = db.query(Patient).filter(Patient.id == actor["patient_id"]).first()
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+
+    if payload.email is not None:
+        clean_email = payload.email.strip().lower()
+        if clean_email and "@" not in clean_email:
+            raise HTTPException(status_code=400, detail="Invalid email format.")
+        existing = db.query(Patient).filter(Patient.email.ilike(clean_email), Patient.id != patient.id).first()
+        if existing:
+            raise HTTPException(status_code=409, detail="Email is already used by another account.")
+        patient.email = clean_email or None
+    if payload.phone is not None:
+        patient.phone = payload.phone.strip() or None
+    if payload.emergency_contact is not None:
+        patient.emergency_contact = payload.emergency_contact.strip() or None
+    if payload.new_password:
+        patient.hashed_password = get_password_hash(payload.new_password)
+
+    db.commit()
+    db.refresh(patient)
+    record_audit(
+        db=db,
+        user=None,
+        action="PATIENT_PROFILE_UPDATED",
+        resource_type="PATIENT",
+        resource_id=str(patient.id),
+        request=request,
+        details={"patient_mrn": patient.mrn},
+    )
+    return {"message": "Profile updated successfully.", "email": patient.email, "phone": patient.phone, "emergency_contact": patient.emergency_contact}

@@ -24,10 +24,15 @@ class User(Base):
     role = Column(String(50), nullable=False)
     license_number = Column(String(100), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
+    is_verified = Column(Boolean, nullable=False, default=True)
+    approval_status = Column(String(32), nullable=False, default="approved")
+    mfa_enabled = Column(Boolean, nullable=False, default=False)
+    can_access_clinical_records = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         CheckConstraint("role IN ('doctor', 'admin')", name="check_user_role"),
+        CheckConstraint("approval_status IN ('pending', 'approved', 'rejected')", name="check_user_approval_status"),
     )
 
     patients = relationship("Patient", back_populates="assigned_doctor")
@@ -46,8 +51,11 @@ class Patient(Base):
     date_of_birth = Column(Date, nullable=False)
     gender = Column(String(32), nullable=False)
     phone = Column(String(32), nullable=True)
+    email = Column(String(255), unique=True, nullable=True, index=True)
+    hashed_password = Column(String(255), nullable=True)
     emergency_contact = Column(String(128), nullable=True)
     known_allergies = Column(Text, nullable=True)
+    notifications_json = Column(JSON_TYPE, nullable=True, default=list)
     is_synthetic = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 

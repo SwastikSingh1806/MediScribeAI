@@ -8,6 +8,7 @@ import { NewConsultationModal } from "./components/NewConsultationModal";
 import { LoginPage } from "./pages/LoginPage";
 import { RoleSelectionPage } from "./pages/RoleSelectionPage";
 import { PatientLoginPage } from "./pages/PatientLoginPage";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ConsultationRoomPage } from "./pages/ConsultationRoomPage";
 import { PatientSearchPage } from "./pages/PatientSearchPage";
@@ -64,6 +65,14 @@ const MainLayout: React.FC = () => {
 
   // Dedicated unauthenticated portal routes (accessible even before login)
   if (!user) {
+    const redirectAfterStaffLogin = (loggedInUser?: { role?: string }) => {
+      if (loggedInUser?.role === "admin") {
+        navigate("/admin/dashboard");
+      } else {
+        navigate("/doctor/dashboard");
+      }
+    };
+
     if (pathname === "/login") {
       return (
         <>
@@ -80,7 +89,7 @@ const MainLayout: React.FC = () => {
             key="doctor-login"
             portalMode="doctor"
             onBack={() => navigate("/login")}
-            onAuthenticated={() => navigate("/")}
+            onAuthenticated={redirectAfterStaffLogin}
           />
         </>
       );
@@ -93,16 +102,20 @@ const MainLayout: React.FC = () => {
             key="admin-login"
             portalMode="admin"
             onBack={() => navigate("/login")}
-            onAuthenticated={() => navigate("/")}
+            onAuthenticated={redirectAfterStaffLogin}
           />
         </>
       );
     }
-    if (pathname === "/patient/login") {
+    if (pathname === "/patient/login" || pathname === "/patient/dashboard") {
       return (
         <>
           <ToastContainer />
-          <PatientLoginPage onBack={() => navigate("/login")} />
+          <PatientLoginPage
+            onBack={() => navigate("/login")}
+            onAuthenticated={() => navigate("/patient/dashboard")}
+            onSignOut={() => navigate("/patient/login")}
+          />
         </>
       );
     }
@@ -112,7 +125,20 @@ const MainLayout: React.FC = () => {
         <LoginPage
           key="default-login"
           onOpenRoleSelect={() => navigate("/login")}
-          onAuthenticated={() => navigate("/")}
+          onAuthenticated={redirectAfterStaffLogin}
+        />
+      </>
+    );
+  }
+
+  // Dedicated Administrator Dashboard route
+  if (user.role === "admin" && pathname === "/admin/dashboard") {
+    return (
+      <>
+        <ToastContainer />
+        <AdminDashboardPage
+          onOpenClinicalConsole={() => navigate("/")}
+          onLogout={() => navigate("/login")}
         />
       </>
     );

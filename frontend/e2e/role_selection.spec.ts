@@ -42,6 +42,10 @@ test.describe('Role Selection Page (/login)', () => {
     await doctorLink.click();
     await expect(page).toHaveURL(/\/doctor\/login$/);
     await expect(page.getByText('Doctor Authentication')).toBeVisible();
+    await expect(page.getByLabel('Show password')).toBeVisible();
+    await expect(page.getByText('Remember me')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Request Doctor Account' })).toBeVisible();
 
     // Back to /login
     await page.getByRole('link', { name: /Back to Portal Selection/i }).click();
@@ -51,6 +55,8 @@ test.describe('Role Selection Page (/login)', () => {
     await page.getByRole('link', { name: /Patient Login/i }).click();
     await expect(page).toHaveURL(/\/patient\/login$/);
     await expect(page.getByText('Patient Sign In')).toBeVisible();
+    await expect(page.getByLabel('Show password')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create patient account' })).toBeVisible();
 
     // Back to /login
     await page.getByRole('link', { name: /Back to Portal Selection/i }).click();
@@ -60,10 +66,20 @@ test.describe('Role Selection Page (/login)', () => {
     await page.getByRole('link', { name: /Administrator Login/i }).click();
     await expect(page).toHaveURL(/\/admin\/login$/);
     await expect(page.getByText('Administrator Authentication')).toBeVisible();
+    await expect(page.getByLabel('Show password')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible();
 
-    // Mobile responsive check on /login
+    // Log in as Administrator -> lands on /admin/dashboard
+    await page.getByRole('button', { name: /Secure Admin Login/i }).click();
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+    await expect(page.getByText('Administrator Governance Console')).toBeVisible();
+    await expect(page.getByText('Total Registered Patients')).toBeVisible();
+    await expect(page.getByText('Total Registered Doctors')).toBeVisible();
+
+    // Sign out back to /login and verify mobile responsive layout
+    await page.getByRole('button', { name: /Sign Out/i }).click();
+    await expect(page).toHaveURL(/\/login$/);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Doctor Portal' })).toBeVisible();
     const mobileOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth
