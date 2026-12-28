@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 from app.db.session import get_db
-from app.db.models import Encounter, Prescription, PrescriptionItem, Patient, User
+from app.db.models import ClinicalNote, Encounter, Prescription, PrescriptionItem, Patient, User
 from app.schemas.prescription import (
     PrescriptionResponse,
     PrescriptionItemResponse,
@@ -111,6 +111,177 @@ def get_encounter_prescriptions(
 
         results.append(resp)
     return results
+
+
+@router.post("/encounters/{encounter_id}/prescriptions/draft-from-note", response_model=PrescriptionResponse, status_code=status.HTTP_201_CREATED)
+def draft_prescription_from_approved_note(
+    encounter_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["doctor"])),
+    request: Request = None,
+):
+    """
+    Generates a NEW prescription draft (status='draft') strictly from the latest
+    doctor-approved ClinicalNote for this encounter. Never automatically issues a prescription.
+    """
+    encounter = db.query(Encounter).filter(Encounter.id == encounter_id).first()
+    if not encounter:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Encounter not found")
+    if encounter.doctor_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+    approved_note = (
+        db.query(ClinicalNote)
+        .filter(ClinicalNote.encounter_id == encounter_id, ClinicalNote.status == "approved")
+        .order_by(ClinicalNote.version.desc())
+        .first()
+    )
+    if not approved_note:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A doctor-approved consultation note is required before drafting a prescription from note.",
+        )
+
+    patient = db.query(Patient).filter(Patient.id == encounter.patient_id).first()
+    safety_svc = get_drug_safety_service()
+
+    extracted_candidates: List[dict] = []
+    summary_rx = (approved_note.summary_json or {}).get("prescriptions") if isinstance(approved_note.summary_json, dict) else None
+    if isinstance(summary_rx, list):
+        for r in summary_rx:
+            if isinstance(r, dict) and r.get("medicine_name"):
+                extracted_candidates.append(r)
+
+    # Also scan approved treatment_plan text for known catalog medications not already listed
+    import re
+    plan_text = approved_note.treatment_plan or ""
+    existing_lower = {str(c.get("medicine_name", "")).lower() for c in extracted_candidates}
+    if plan_text:
+        for ref in safety_svc.reference_data:
+            gen = ref.get("generic_name", "")
+            if not gen or gen.lower() in existing_lower:
+                continue
+            if re.search(rf"\b{re.escape(gen)}\b", plan_text, re.IGNORECASE):
+                # Capture optional dose/frequency/duration near the medicine mention
+                dose_m = re.search(rf"{re.escape(gen)}\s+(\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml|units?))", plan_text, re.IGNORECASE)
+                freq_m = re.search(rf"{re.escape(gen)}[^.;\n]*?\b(once daily|twice daily|three times daily|od|bd|bid|tid|qid|prn|daily|qhs)\b", plan_text, re.IGNORECASE)
+                dur_m = re.search(rf"{re.escape(gen)}[^.;\n]*?(?:for\s+)?(\d+\s*(?:days?|weeks?|months?))", plan_text, re.IGNORECASE)
+                extracted_candidates.append({
+                    "medicine_name": gen,
+                    "dose": dose_m.group(1) if dose_m else None,
+                    "frequency": freq_m.group(1) if freq_m else None,
+                    "duration": dur_m.group(1) if dur_m else None,
+                    "route": ref.get("typical_route") or "oral",
+                    "instructions": f"Drafted from approved note v{approved_note.version} treatment plan.",
+                    "status": "draft_from_approved_note",
+                    "confidence": "medium",
+                })
+                existing_lower.add(gen.lower())
+
+    latest_rx = (
+        db.query(Prescription)
+        .filter(Prescription.encounter_id == encounter_id)
+        .order_by(Prescription.version.desc())
+        .first()
+    )
+    next_version = (latest_rx.version + 1) if latest_rx else 1
+
+    rx = Prescription(
+        id=uuid.uuid4(),
+        encounter_id=encounter_id,
+        version=next_version,
+        status="draft",  # Non-negotiable: NEVER auto-issue
+        is_mock=bool(approved_note.is_mock),
+        notes=f"AI prescription draft generated from doctor-approved note v{approved_note.version}. Doctor review and approval required.",
+    )
+    db.add(rx)
+    db.flush()
+
+    raw_items: List[dict] = []
+    for cand in extracted_candidates:
+        dose = cand.get("dose")
+        freq = cand.get("frequency")
+        dur = cand.get("duration")
+        missing = []
+        if not dose:
+            missing.append("dosage")
+        if not freq:
+            missing.append("frequency")
+        if not dur:
+            missing.append("duration")
+        item_row = PrescriptionItem(
+            id=uuid.uuid4(),
+            prescription_id=rx.id,
+            medicine_name=str(cand.get("medicine_name")).strip(),
+            strength=cand.get("strength"),
+            dose=dose,
+            route=cand.get("route") or "oral",
+            frequency=freq,
+            duration=dur,
+            quantity=cand.get("quantity"),
+            instructions=cand.get("instructions"),
+            has_missing_fields=len(missing) > 0,
+            missing_fields_flag=f"Missing: {', '.join(missing)}" if missing else None,
+            source_segment_ids=cand.get("source_segment_ids") or [],
+            source_segment_id=cand.get("source_segment_id"),
+            exact_quote=cand.get("exact_quote"),
+            status=cand.get("status") or "draft_from_approved_note",
+            confidence=cand.get("confidence") or "medium",
+        )
+        db.add(item_row)
+        raw_items.append({
+            "medicine_name": item_row.medicine_name,
+            "strength": item_row.strength,
+            "dose": item_row.dose,
+            "route": item_row.route,
+            "frequency": item_row.frequency,
+            "duration": item_row.duration,
+            "status": item_row.status,
+            "confidence": item_row.confidence,
+        })
+
+    db.commit()
+    db.refresh(rx)
+
+    prior_active_meds = []
+    if patient:
+        prior_rxs = db.query(Prescription).join(Encounter).filter(
+            Encounter.patient_id == patient.id,
+            Encounter.id != encounter_id,
+            Prescription.status == "approved",
+        ).all()
+        for pr in prior_rxs:
+            for pit in pr.items:
+                if pit.medicine_name:
+                    prior_active_meds.append(pit.medicine_name)
+
+    eval_res = safety_svc.evaluate_prescription_safety(
+        raw_items,
+        patient_allergies=patient.known_allergies if patient else None,
+        current_active_medications=prior_active_meds,
+    )
+
+    record_audit(
+        db=db,
+        user=current_user,
+        action="DRAFT_PRESCRIPTION_FROM_APPROVED_NOTE",
+        resource_type="PRESCRIPTION",
+        resource_id=str(rx.id),
+        request=request,
+        details={
+            "source_note_id": str(approved_note.id),
+            "source_note_version": approved_note.version,
+            "items_count": len(raw_items),
+            "blocking_warnings_count": len(eval_res["blocking_warnings"]),
+        },
+    )
+
+    resp = PrescriptionResponse.model_validate(rx)
+    resp.blocking_warnings = eval_res["blocking_warnings"]
+    resp.non_blocking_warnings = eval_res["non_blocking_warnings"]
+    resp.has_blocking_warnings = len(eval_res["blocking_warnings"]) > 0
+    resp.interactions = eval_res.get("interactions", [])
+    return resp
 
 
 @router.put("/prescription-items/{item_id}", response_model=PrescriptionItemResponse)

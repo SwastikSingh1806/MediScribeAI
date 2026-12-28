@@ -842,6 +842,11 @@ export const api = {
   getPrescriptions: (encounterId: string) =>
     apiRequest<Prescription[]>(`/encounters/${encounterId}/prescriptions`),
 
+  draftPrescriptionFromApprovedNote: (encounterId: string) =>
+    apiRequest<Prescription>(`/encounters/${encounterId}/prescriptions/draft-from-note`, {
+      method: "POST",
+    }),
+
   approvePrescription: (prescriptionId: string, acknowledge_warnings: boolean = true, acknowledgment_reason?: string) =>
     apiRequest<Prescription>(`/prescriptions/${prescriptionId}/approve`, {
       method: "POST",

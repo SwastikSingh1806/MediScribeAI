@@ -23,6 +23,11 @@ import { DoctorApprovalLockIndicator } from "../components/DoctorApprovalLockInd
 import { LiveTranscriptionDisplay } from "../components/LiveTranscriptionDisplay";
 import { StructuredNoteEditor } from "../components/StructuredNoteEditor";
 import {
+  PrescriptionDraftToolbar,
+  PrescriptionSafetyWarnings,
+  EditablePrescriptionItemCard,
+} from "../components/PrescriptionDraftEditor";
+import {
   Mic,
   Upload,
   Square,
@@ -179,6 +184,7 @@ export const ConsultationRoomPage: React.FC = () => {
   const [activeHighlightSegmentId, setActiveHighlightSegmentId] = useState<string | null>(null);
   const [isApprovingNote, setIsApprovingNote] = useState(false);
   const [isApprovingRx, setIsApprovingRx] = useState(false);
+  const [isDraftingRx, setIsDraftingRx] = useState(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isSummarizingLLM, setIsSummarizingLLM] = useState(false);
   const [agentReport, setAgentReport] = useState<ClinicalExaminationReport | null>(null);
@@ -3486,6 +3492,20 @@ export const ConsultationRoomPage: React.FC = () => {
                 </div>
 
                 {/* 6. Prescriptions Review */}
+                <PrescriptionDraftToolbar
+                  noteApproved={clinicalNote.status === "approved"}
+                  isDrafting={isDraftingRx}
+                  onDraftFromNote={async () => {
+                    if (!currentEncounter) return;
+                    setIsDraftingRx(true);
+                    try {
+                      const drafted = await api.draftPrescriptionFromApprovedNote(currentEncounter.id);
+                      setPrescription(drafted);
+                    } finally {
+                      setIsDraftingRx(false);
+                    }
+                  }}
+                />
                 {prescription && (
                   <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
                     <button
@@ -3506,20 +3526,22 @@ export const ConsultationRoomPage: React.FC = () => {
 
                     {!collapsedSections.prescriptions && (
                       <div className="px-3 pb-3 pt-1 border-t border-slate-800/60 space-y-2">
+                        <PrescriptionSafetyWarnings prescription={prescription} />
+
                         {prescription.items.map((item) => (
-                          <div key={item.id} className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="font-semibold text-white">{item.medicine_name}</span>
-                              <span className="text-slate-400 font-mono">{item.dose || "Dose Unspecified"} • {item.route || "Oral"}</span>
-                            </div>
-                            <div className="text-slate-400 mt-1">
-                              Frequency: <span className="text-slate-200">{item.frequency || "Not stated"}</span> • Duration: <span className="text-slate-200">{item.duration || "Not stated"}</span>
-                            </div>
-                            {item.instructions && (
-                              <p className="text-[11px] text-slate-500 mt-0.5">{item.instructions}</p>
-                            )}
-                            {renderCitationChips(item)}
-                          </div>
+                          <EditablePrescriptionItemCard
+                            key={item.id}
+                            item={item}
+                            canEdit={prescription.status !== "approved"}
+                            onSaveItem={async (itemId, updates) => {
+                              await api.updatePrescriptionItem(itemId, updates);
+                              if (currentEncounter) {
+                                const refreshed = await api.getPrescriptions(currentEncounter.id);
+                                if (refreshed.length > 0) setPrescription(refreshed[0]);
+                              }
+                            }}
+                            renderCitations={renderCitationChips(item)}
+                          />
                         ))}
 
                         {/* Drug-Drug Interactions (DDI) & Contraindications Alert Card */}
