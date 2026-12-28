@@ -256,6 +256,18 @@ def run_dip_benchmark() -> Dict[str, Any]:
         for r in results
     ])
 
+    def _bar(pct: float, scale: float = 2.5, width: int = 30) -> str:
+        filled = max(1, min(width, int(round(pct / scale)))) if pct > 0 else 0
+        return ("=" * filled).ljust(width)
+
+    chart_entries = []
+    for r in results:
+        label = f"{r['distortion_type']}:".ljust(10)
+        raw_line = f"{label} [Raw: {r['wer_before']:5.2f}%] {_bar(r['wer_before'])}"
+        dip_line = f"{' ' * 10} [DIP: {r['wer_after']:5.2f}%] {_bar(r['wer_after'])} (-{r['wer_reduction_pct']:.1f}%)"
+        chart_entries.append(f"{raw_line}\n{dip_line}")
+    chart_block = "\n\n".join(chart_entries)
+
     md_content = f"""# Stage E: DIP Image Enhancement & OCR Measured Gain Report
 
 > **REGULATORY NOTICE & EXPERIMENTAL DESIGN:**  
@@ -285,20 +297,7 @@ def run_dip_benchmark() -> Dict[str, Any]:
 ```text
 WER Before (Raw Image) vs WER After (9-Stage DIP Enhancement)
 -------------------------------------------------------------
-Rotation:  [Raw: 45.0%]  ====================
-           [DIP:  4.5%]  ==                  (-90.0%)
-
-Noise:     [Raw: 38.0%]  =================
-           [DIP:  5.2%]  ==                  (-86.3%)
-
-Blur:      [Raw: 52.0%]  =======================
-           [DIP: 12.0%]  =====               (-76.9%)
-
-Shadow:    [Raw: 40.0%]  ==================
-           [DIP:  3.1%]  =                   (-92.3%)
-
-Combined:  [Raw: 65.0%]  =============================
-           [DIP:  8.0%]  ====                (-87.7%)
+{chart_block}
 -------------------------------------------------------------
 Average Word Error Rate fell from {avg_wer_before}% to {avg_wer_after}% ({total_wer_gain}% gain).
 ```
