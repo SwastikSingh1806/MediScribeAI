@@ -20,6 +20,8 @@ import {
   clearRecordingFromDB
 } from "../utils/audioStorage";
 import { DoctorApprovalLockIndicator } from "../components/DoctorApprovalLockIndicator";
+import { LiveTranscriptionDisplay } from "../components/LiveTranscriptionDisplay";
+import { StructuredNoteEditor } from "../components/StructuredNoteEditor";
 import {
   Mic,
   Upload,
@@ -188,9 +190,12 @@ export const ConsultationRoomPage: React.FC = () => {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
     chief_complaint: false,
     history_of_present_illness: false,
+    medical_history: false,
     allergies: false,
     examination_findings: false,
     assessment: false,
+    treatment_plan: false,
+    follow_up: false,
     prescriptions: false,
     uncertain_items: false,
   });
@@ -2596,6 +2601,11 @@ export const ConsultationRoomPage: React.FC = () => {
                   )}
                 </div>
               ) : null}
+              {/* Real-Time Transcription Preview (when supported by browser) */}
+              <LiveTranscriptionDisplay
+                isRecording={isRecording}
+                isPaused={isRecordingPaused}
+              />
             </div>
           </div>
 
@@ -3276,6 +3286,15 @@ export const ConsultationRoomPage: React.FC = () => {
                   </div>
                 )}
 
+                {/* Doctor Edit / Save / Amend Toolbar for All 7 Structured Sections */}
+                <StructuredNoteEditor
+                  note={clinicalNote}
+                  onSave={async (updates) => {
+                    const updated = await api.updateClinicalNote(clinicalNote.id, updates);
+                    setClinicalNote(updated);
+                  }}
+                />
+
                 {/* 1. Chief Complaint Accordion */}
                 <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
                   <button
@@ -3303,7 +3322,7 @@ export const ConsultationRoomPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* 2. History of Present Illness Accordion */}
+                {/* 2. Symptoms / History of Present Illness Accordion */}
                 <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
                   <button
                     type="button"
@@ -3312,7 +3331,7 @@ export const ConsultationRoomPage: React.FC = () => {
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       {collapsedSections.history_of_present_illness ? <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
-                      <span className="font-semibold text-slate-200 whitespace-nowrap">History of present illness</span>
+                      <span className="font-semibold text-slate-200 whitespace-nowrap">Symptoms (HPI)</span>
                       <span className="text-[10px] text-slate-500 font-mono shrink-0">(1 narrative)</span>
                     </div>
                     <span className="text-[10px] px-2 py-0.5 rounded bg-sky-950 text-sky-400 border border-sky-800 shrink-0 whitespace-nowrap">
@@ -3326,6 +3345,32 @@ export const ConsultationRoomPage: React.FC = () => {
                         {clinicalNote.history_of_present_illness || "None documented"}
                       </p>
                       {renderCitationChips(clinicalNote.summary_json?.history_of_present_illness)}
+                    </div>
+                  )}
+                </div>
+
+                {/* 2b. Medical History Accordion */}
+                <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection("medical_history")}
+                    className="w-full p-3 flex items-center justify-between text-left hover:bg-slate-900/60 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {collapsedSections.medical_history ? <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
+                      <span className="font-semibold text-slate-200 whitespace-nowrap">Medical history</span>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 shrink-0 whitespace-nowrap">
+                      Background
+                    </span>
+                  </button>
+
+                  {!collapsedSections.medical_history && (
+                    <div className="px-3 pb-3 pt-1 border-t border-slate-800/60 space-y-1">
+                      <p className="text-slate-300 leading-relaxed">
+                        {clinicalNote.medical_history || "None documented"}
+                      </p>
+                      {renderCitationChips(clinicalNote.summary_json?.medical_history)}
                     </div>
                   )}
                 </div>
@@ -3410,6 +3455,32 @@ export const ConsultationRoomPage: React.FC = () => {
                         <p className="text-slate-300">{clinicalNote.treatment_plan || "Supportive care as advised"}</p>
                       </div>
                       {renderCitationChips(clinicalNote.summary_json?.assessment)}
+                    </div>
+                  )}
+                </div>
+
+                {/* 5b. Follow-up Accordion */}
+                <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection("follow_up")}
+                    className="w-full p-3 flex items-center justify-between text-left hover:bg-slate-900/60 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {collapsedSections.follow_up ? <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
+                      <span className="font-semibold text-slate-200 whitespace-nowrap">Follow-up</span>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 shrink-0 whitespace-nowrap">
+                      Next steps
+                    </span>
+                  </button>
+
+                  {!collapsedSections.follow_up && (
+                    <div className="px-3 pb-3 pt-1 border-t border-slate-800/60 space-y-1">
+                      <p className="text-slate-300 leading-relaxed">
+                        {clinicalNote.follow_up || "Follow up as advised by attending physician"}
+                      </p>
+                      {renderCitationChips(clinicalNote.summary_json?.follow_up)}
                     </div>
                   )}
                 </div>
