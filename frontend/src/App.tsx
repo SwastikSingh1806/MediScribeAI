@@ -25,6 +25,17 @@ function normalizePath(path: string): string {
   return path.replace(/\/+$/, "") || "/";
 }
 
+function hasPatientSession(): boolean {
+  return Boolean(
+    localStorage.getItem("mediscribe_patient_token") ||
+      sessionStorage.getItem("mediscribe_patient_token")
+  );
+}
+
+function getStaffDashboardPath(role?: string): string {
+  return role === "admin" ? "/admin/dashboard" : "/doctor/dashboard";
+}
+
 const MainLayout: React.FC = () => {
 
   const { user, isLoading } = useAuth();
@@ -36,10 +47,14 @@ const MainLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isNewConsultationOpen, setIsNewConsultationOpen] = useState(false);
 
-  const navigate = useCallback((nextPath: string) => {
+  const navigate = useCallback((nextPath: string, replace = false) => {
     const clean = normalizePath(nextPath);
     if (window.location.pathname !== clean) {
-      window.history.pushState({}, "", clean);
+      if (replace) {
+        window.history.replaceState({}, "", clean);
+      } else {
+        window.history.pushState({}, "", clean);
+      }
     }
     setPathname(clean);
   }, []);
@@ -52,6 +67,49 @@ const MainLayout: React.FC = () => {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  // Protected route guards & role-based redirects
+  useEffect(() => {
+    if (isLoading) return;
+
+    const patientSignedIn = !user && hasPatientSession();
+
+    if (user) {
+      const home = getStaffDashboardPath(user.role);
+      const authRoutes = ["/login", "/doctor/login", "/admin/login", "/patient/login", "/patient/register", "/patient/dashboard"];
+      if (authRoutes.includes(pathname)) {
+        queueMicrotask(() => navigate(home, true));
+        return;
+      }
+      // Enforce role isolation between doctor and admin dashboards
+      if (user.role === "doctor" && pathname === "/admin/dashboard") {
+        queueMicrotask(() => navigate("/doctor/dashboard", true));
+        return;
+      }
+      if (user.role === "admin" && pathname === "/doctor/dashboard") {
+        queueMicrotask(() => navigate("/admin/dashboard", true));
+        return;
+      }
+      return;
+    }
+
+    if (patientSignedIn) {
+      // Authenticated patients can only access /patient/dashboard
+      if (pathname !== "/patient/dashboard") {
+        queueMicrotask(() => navigate("/patient/dashboard", true));
+      }
+      return;
+    }
+
+    // Unauthenticated users hitting protected dashboards go to the matching login page
+    if (pathname === "/doctor/dashboard") {
+      queueMicrotask(() => navigate("/doctor/login", true));
+    } else if (pathname === "/admin/dashboard") {
+      queueMicrotask(() => navigate("/admin/login", true));
+    } else if (pathname === "/patient/dashboard") {
+      queueMicrotask(() => navigate("/patient/login", true));
+    }
+  }, [user, isLoading, pathname, navigate]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -63,21 +121,17 @@ const MainLayout: React.FC = () => {
     );
   }
 
-  // Dedicated unauthenticated portal routes (accessible even before login)
+  // Dedicated unauthenticated portal & patient routes
   if (!user) {
     const redirectAfterStaffLogin = (loggedInUser?: { role?: string }) => {
-      if (loggedInUser?.role === "admin") {
-        navigate("/admin/dashboard");
-      } else {
-        navigate("/doctor/dashboard");
-      }
+      navigate(getStaffDashboardPath(loggedInUser?.role), true);
     };
 
     if (pathname === "/login") {
       return (
         <>
           <ToastContainer />
-          <RoleSelectionPage onNavigate={navigate} />
+          <RoleSelectionPage onNavigate={(p) => navigate(p)} />
         </>
       );
     }
@@ -107,14 +161,22 @@ const MainLayout: React.FC = () => {
         </>
       );
     }
-    if (pathname === "/patient/login" || pathname === "/patient/dashboard") {
+    if (pathname === "/patient/login" || pathname === "/patient/register" || pathname === "/patient/dashboard") {
+      const initialMode = pathname === "/patient/register" ? "register" : "password";
       return (
         <>
           <ToastContainer />
           <PatientLoginPage
+            key={initialMode}
+            initialAuthMode={initialMode}
+            onAuthModeChange={(mode) => {
+              if (!hasPatientSession()) {
+                navigate(mode === "register" ? "/patient/register" : "/patient/login", true);
+              }
+            }}
             onBack={() => navigate("/login")}
-            onAuthenticated={() => navigate("/patient/dashboard")}
-            onSignOut={() => navigate("/patient/login")}
+            onAuthenticated={() => navigate("/patient/dashboard", true)}
+            onSignOut={() => navigate("/patient/login", true)}
           />
         </>
       );
@@ -131,14 +193,14 @@ const MainLayout: React.FC = () => {
     );
   }
 
-  // Dedicated Administrator Dashboard route
+  // Dedicated Administrator Dashboard route (strictly admin role)
   if (user.role === "admin" && pathname === "/admin/dashboard") {
     return (
       <>
         <ToastContainer />
         <AdminDashboardPage
           onOpenClinicalConsole={() => navigate("/")}
-          onLogout={() => navigate("/login")}
+          onLogout={() => navigate("/login", true)}
         />
       </>
     );

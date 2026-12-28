@@ -33,6 +33,8 @@ import {
 
 interface PatientLoginPageProps {
   onBack: () => void;
+  initialAuthMode?: AuthMode;
+  onAuthModeChange?: (mode: AuthMode) => void;
   onAuthenticated?: () => void;
   onSignOut?: () => void;
 }
@@ -51,10 +53,16 @@ type DashTab =
 
 export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
   onBack,
+  initialAuthMode = "password",
+  onAuthModeChange,
   onAuthenticated,
   onSignOut,
 }) => {
-  const [authMode, setAuthMode] = useState<AuthMode>("password");
+  const [authMode, setAuthModeState] = useState<AuthMode>(initialAuthMode);
+  const setAuthMode = (next: AuthMode) => {
+    setAuthModeState(next);
+    onAuthModeChange?.(next);
+  };
   const [patientToken, setPatientToken] = useState<string | null>(() =>
     localStorage.getItem("mediscribe_patient_token") ||
     sessionStorage.getItem("mediscribe_patient_token")

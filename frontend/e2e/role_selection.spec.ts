@@ -2,6 +2,19 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Role Selection Page (/login)', () => {
   test('renders three interactive portal cards and routes cleanly', async ({ page }) => {
+    // Unauthenticated protected dashboard redirects
+    await page.goto('/doctor/dashboard');
+    await expect(page).toHaveURL(/\/doctor\/login$/);
+    await page.goto('/admin/dashboard');
+    await expect(page).toHaveURL(/\/admin\/login$/);
+    await page.goto('/patient/dashboard');
+    await expect(page).toHaveURL(/\/patient\/login$/);
+
+    // Direct /patient/register route opens patient registration form
+    await page.goto('/patient/register');
+    await expect(page.getByRole('heading', { name: 'Create Patient Account' })).toBeVisible();
+
+    // Sign out / back to /login and verify role-selection cards
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/login');
 
@@ -81,6 +94,12 @@ test.describe('Role Selection Page (/login)', () => {
     await expect(page.getByText('Administrator Governance Console')).toBeVisible();
     await expect(page.getByText('Total Registered Patients')).toBeVisible();
     await expect(page.getByText('Total Registered Doctors')).toBeVisible();
+
+    // Admin trying to visit /doctor/dashboard or /login is redirected back to /admin/dashboard
+    await page.goto('/doctor/dashboard');
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
 
     // Sign out back to /login and verify mobile responsive layout
     await page.getByRole('button', { name: /Sign Out/i }).click();
