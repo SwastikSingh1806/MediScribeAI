@@ -368,3 +368,45 @@ class AdminPermission(Base):
 
     admin_user = relationship("User", foreign_keys=[admin_user_id])
     granted_by = relationship("User", foreign_keys=[granted_by_id])
+
+
+class PortalMessage(Base):
+    """Secure doctor-patient messaging scoped strictly to the patient and attending doctor."""
+    __tablename__ = "portal_messages"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    patient_id = Column(UUID_TYPE, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id = Column(UUID_TYPE, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_role = Column(String(16), nullable=False)
+    body = Column(Text, nullable=False)
+    is_read = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("sender_role IN ('patient', 'doctor')", name="check_portal_message_sender_role"),
+    )
+
+    patient = relationship("Patient")
+    doctor = relationship("User")
+
+
+class FamilyMemberProfile(Base):
+    """Dependent/family member profiles linked to a primary patient account with explicit consent."""
+    __tablename__ = "family_members"
+
+    id = Column(UUID_TYPE, primary_key=True, default=uuid.uuid4)
+    primary_patient_id = Column(UUID_TYPE, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False, index=True)
+    full_name = Column(String(255), nullable=False)
+    relationship_type = Column(String(64), nullable=False)
+    date_of_birth = Column(Date, nullable=False)
+    gender = Column(String(32), nullable=False, default="other")
+    known_allergies = Column(Text, nullable=True)
+    consent_status = Column(String(32), nullable=False, default="pending")
+    consent_timestamp = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("consent_status IN ('pending', 'granted', 'revoked')", name="check_family_consent_status"),
+    )
+
+    primary_patient = relationship("Patient")

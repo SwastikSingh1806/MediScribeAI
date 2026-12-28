@@ -7,7 +7,16 @@ import {
   type DoctorOption,
 } from "../api/client";
 import {
+  PatientReportsPanel,
+  PatientRemindersPanel,
+  PatientMessagesPanel,
+  PatientFamilyPanel,
+} from "../components/PatientAssistantPanels";
+import {
   UserRound,
+  MessageSquare,
+  Users,
+  Download,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -46,6 +55,9 @@ type DashTab =
   | "prescriptions"
   | "consultations"
   | "appointments"
+  | "reminders"
+  | "messages"
+  | "family"
   | "doctors"
   | "reports"
   | "notifications"
@@ -412,6 +424,9 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
       { id: "prescriptions", label: "Prescriptions", icon: Pill },
       { id: "appointments", label: "Appointments", icon: Clock },
       { id: "reports", label: "Medical Reports", icon: FolderOpen },
+      { id: "reminders", label: "Reminders", icon: Bell },
+      { id: "messages", label: "Messages", icon: MessageSquare },
+      { id: "family", label: "Family", icon: Users },
       { id: "history", label: "Medical History", icon: ClipboardList },
       { id: "doctors", label: "Doctor Info", icon: Stethoscope },
       { id: "notifications", label: "Notifications", icon: Bell },
@@ -529,9 +544,30 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
                 ) : (
                   records.approved_prescriptions.map((rx) => (
                     <div key={rx.id} className="p-4 rounded-xl bg-[#060c1d]/80 border border-white/[0.08] space-y-2 text-xs">
-                      <div className="flex justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold text-white">Issued by {rx.doctor_name}</span>
-                        <span className="text-slate-400 font-mono">{rx.approved_at ? new Date(rx.approved_at).toLocaleDateString() : ""}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-400 font-mono">{rx.approved_at ? new Date(rx.approved_at).toLocaleDateString() : ""}</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch(`${API_BASE}/patient-portal/prescriptions/${rx.id}/download`, {
+                                headers: { Authorization: `Bearer ${patientToken}` },
+                              });
+                              if (!res.ok) return;
+                              const blob = await res.blob();
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `prescription_${rx.id}.txt`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" /> Download
+                          </button>
+                        </div>
                       </div>
                       <ul className="space-y-1">
                         {rx.items.map((it) => (
@@ -609,22 +645,24 @@ export const PatientLoginPage: React.FC<PatientLoginPageProps> = ({
             )}
 
             {dashTab === "reports" && (
-              <div className="space-y-3">
-                <h2 className="text-sm font-bold text-white">Uploaded Medical Reports</h2>
-                {!records || records.lab_reports.length === 0 ? (
-                  <p className="text-xs text-slate-400">No medical reports uploaded yet.</p>
-                ) : (
-                  records.lab_reports.map((r: any) => (
-                    <div key={r.id} className="p-4 rounded-xl bg-[#060c1d]/80 border border-white/[0.08] text-xs space-y-1">
-                      <div className="flex justify-between">
-                        <span className="font-semibold text-white">{r.filename}</span>
-                        <span className="text-emerald-300 font-mono uppercase text-[10px]">{r.status}</span>
-                      </div>
-                      <p className="text-slate-400">{r.summary}</p>
-                    </div>
-                  ))
-                )}
-              </div>
+              <PatientReportsPanel
+                token={patientToken}
+                doctors={doctors}
+                reports={records?.lab_reports || []}
+                onRefresh={() => loadDashboardData(patientToken).catch(() => {})}
+              />
+            )}
+
+            {dashTab === "reminders" && (
+              <PatientRemindersPanel token={patientToken} />
+            )}
+
+            {dashTab === "messages" && (
+              <PatientMessagesPanel token={patientToken} doctors={doctors} />
+            )}
+
+            {dashTab === "family" && (
+              <PatientFamilyPanel token={patientToken} />
             )}
 
             {dashTab === "history" && (
