@@ -825,6 +825,9 @@ export const api = {
   getAIProviders: () =>
     apiRequest<AIProvidersResponse>(`/ai/providers`),
 
+  getAIStatus: () =>
+    apiRequest<any>(`/ai/status`),
+
   getEncounterNotes: (encounterId: string) =>
     apiRequest<ClinicalNote[]>(`/encounters/${encounterId}/notes`),
 

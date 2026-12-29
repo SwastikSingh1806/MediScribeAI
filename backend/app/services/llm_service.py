@@ -60,12 +60,26 @@ class LLMService:
         return None
 
     @classmethod
+    def is_ollama_reachable(cls) -> bool:
+        import socket
+        from urllib.parse import urlparse
+        url = getattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434/v1")
+        try:
+            parsed = urlparse(url)
+            host = parsed.hostname or "localhost"
+            port = parsed.port or (443 if parsed.scheme == "https" else 11434)
+            with socket.create_connection((host, port), timeout=0.25):
+                return True
+        except Exception:
+            return False
+
+    @classmethod
     def is_provider_configured(cls, provider: str) -> bool:
         provider = provider.lower().strip()
         if provider == "mock":
             return True
         if provider == "ollama":
-            return True
+            return cls.is_ollama_reachable()
         key = cls.get_api_key(provider)
         return bool(key and key.strip())
 

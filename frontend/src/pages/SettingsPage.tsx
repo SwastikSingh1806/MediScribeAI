@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "../store/authContext";
 import { useTheme, type ThemePreference } from "../store/themeContext";
 import { api, type AIProviderInfo } from "../api/client";
+import { AiProviderStatusBanner } from "../components/AiProviderStatusBanner";
 
 import {
   User,
@@ -29,6 +30,7 @@ export const SettingsPage: React.FC = () => {
   const [providers, setProviders] = useState<AIProviderInfo[]>([]);
   const [activeProvider, setActiveProvider] = useState<string>("gemini");
   const [activeModel, setActiveModel] = useState<string>("gemini-2.0-flash");
+  const [aiStatus, setAiStatus] = useState<any>(null);
 
   // Privacy & Accessibility state
   const [dpdpConsentEnabled, setDpdpConsentEnabled] = useState(true);
@@ -46,6 +48,9 @@ export const SettingsPage: React.FC = () => {
         if (res.active_model) setActiveModel(res.active_model);
       })
       .catch((err) => console.warn("Could not load AI providers:", err));
+    api.getAIStatus()
+      .then((st) => setAiStatus(st))
+      .catch((err) => console.warn("Could not load AI status:", err));
   }, []);
 
   return (
@@ -95,6 +100,7 @@ export const SettingsPage: React.FC = () => {
 
       {/* AI & LLM Summarization Engine */}
       <div className="glass-panel border border-white/10 rounded-2xl p-6 shadow-2xl space-y-4 relative overflow-hidden">
+        <AiProviderStatusBanner status={aiStatus} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <Bot className="w-5 h-5 text-violet-400" />

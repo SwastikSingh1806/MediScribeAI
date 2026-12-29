@@ -495,6 +495,94 @@ def get_ai_providers(current_user: User = Depends(get_current_user)):
     }
 
 
+@router.get("/ai/status")
+def get_ai_integration_status(current_user: User = Depends(get_current_user)):
+    """
+    Honest live readiness report for Speech-to-Text (Whisper), Clinical LLM, and OCR/PDF extraction.
+    Never exposes API keys or secrets, and never reports unconfigured services as live.
+    """
+    import importlib.util
+    from app.core.config import settings
+    from app.services.llm_service import LLMService
+    from app.services.ocr import OCRService
+
+    # 1. Speech-to-Text
+    tr_provider = (getattr(settings, "TRANSCRIPTION_PROVIDER", "mock") or "mock").lower().strip()
+    whisper_installed = importlib.util.find_spec("faster_whisper") is not None
+    if tr_provider == "whisper_local" and whisper_installed:
+        tr_status = "ready"
+        tr_msg = f"Local Faster-Whisper ({settings.WHISPER_MODEL_SIZE}) installed and ready."
+    elif tr_provider == "mock" or settings.WHISPER_FALLBACK_TO_MOCK:
+        tr_status = "fallback_only"
+        tr_msg = "Transcription running in mock/fallback mode. Install faster-whisper and set TRANSCRIPTION_PROVIDER=whisper_local for real speech-to-text."
+    else:
+        tr_status = "unconfigured"
+        tr_msg = "No speech-to-text provider is configured."
+
+    # 2. LLM Summarization
+    active_llm = (getattr(settings, "LLM_PROVIDER", "openai") or "openai").lower().strip()
+    active_model = getattr(settings, "LLM_MODEL", "")
+    active_llm_ok = LLMService.is_provider_configured(active_llm)
+    providers = LLMService.get_supported_providers()
+    if active_llm == "mock":
+        llm_status = "fallback_only"
+        llm_msg = "LLM set to offline deterministic mock mode. Set GEMINI_API_KEY, GROQ_API_KEY, or OPENAI_API_KEY for live LLM generation."
+    elif active_llm_ok:
+        llm_status = "ready"
+        llm_msg = f"{active_llm.upper()} ({active_model}) API integration is configured."
+    elif settings.LLM_FALLBACK_TO_MOCK:
+        llm_status = "fallback_only"
+        llm_msg = f"{active_llm.upper()} is not configured/reachable; falling back to offline deterministic mode."
+    else:
+        llm_status = "unconfigured"
+        llm_msg = f"{active_llm.upper()} is not configured and fallback is disabled."
+
+    # 3. OCR & PDF Extraction
+    tess_ok = OCRService.is_tesseract_available()
+    pypdf_ok = importlib.util.find_spec("pypdf") is not None
+    if tess_ok and pypdf_ok:
+        ocr_status = "ready"
+        ocr_msg = "Live Tesseract-OCR for images and PyPDF text extraction for PDFs are both available."
+    elif pypdf_ok and not tess_ok:
+        ocr_status = "partial"
+        ocr_msg = "Embedded PDF extraction (PyPDF) is live. Image OCR uses sample fallback because Tesseract-OCR binary is not installed."
+    elif tess_ok:
+        ocr_status = "partial"
+        ocr_msg = "Image OCR (Tesseract) is live. Install pypdf for embedded PDF text extraction."
+    else:
+        ocr_status = "fallback_only"
+        ocr_msg = "Neither Tesseract-OCR nor pypdf is installed; document extraction is in sample fallback mode."
+
+    return {
+        "transcription": {
+            "provider": tr_provider,
+            "model_size": settings.WHISPER_MODEL_SIZE,
+            "faster_whisper_installed": whisper_installed,
+            "fallback_to_mock": settings.WHISPER_FALLBACK_TO_MOCK,
+            "status": tr_status,
+            "message": tr_msg,
+        },
+        "llm": {
+            "summarization_provider": settings.SUMMARIZATION_PROVIDER,
+            "active_provider": active_llm,
+            "active_model": active_model,
+            "active_provider_configured": active_llm_ok,
+            "fallback_to_mock": settings.LLM_FALLBACK_TO_MOCK,
+            "status": llm_status,
+            "message": llm_msg,
+            "providers": providers,
+        },
+        "ocr": {
+            "tesseract_available": tess_ok,
+            "pypdf_installed": pypdf_ok,
+            "image_ocr_mode": "live_tesseract" if tess_ok else "sample_fallback",
+            "pdf_text_mode": "live_pypdf" if pypdf_ok else "unavailable",
+            "status": ocr_status,
+            "message": ocr_msg,
+        },
+    }
+
+
 @router.post("/encounters/{encounter_id}/summarize")
 @router.post("/encounters/{encounter_id}/summarize-transcript")
 def summarize_encounter_with_llm(
