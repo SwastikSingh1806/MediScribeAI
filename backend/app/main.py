@@ -25,6 +25,7 @@ from app.api.patient_portal import router as patient_portal_router
 from app.api.patient_assistant import router as patient_assistant_router
 from app.api.doctor_workspace import router as doctor_workspace_router
 from app.api.medical_memory import router as medical_memory_router
+from app.api.consultation_intelligence import router as consultation_intelligence_router
 
 from contextlib import asynccontextmanager
 
@@ -178,6 +179,7 @@ app.include_router(patient_portal_router, prefix=api_v1_prefix)
 app.include_router(patient_assistant_router, prefix=api_v1_prefix)
 app.include_router(doctor_workspace_router, prefix=api_v1_prefix)
 app.include_router(medical_memory_router, prefix=api_v1_prefix)
+app.include_router(consultation_intelligence_router, prefix=api_v1_prefix)
 
 
 if __name__ == "__main__":

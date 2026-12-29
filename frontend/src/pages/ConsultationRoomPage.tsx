@@ -22,6 +22,7 @@ import {
 import { DoctorApprovalLockIndicator } from "../components/DoctorApprovalLockIndicator";
 import { LiveTranscriptionDisplay } from "../components/LiveTranscriptionDisplay";
 import { StructuredNoteEditor } from "../components/StructuredNoteEditor";
+import { ConsultationIntelligencePanel } from "../components/ConsultationIntelligencePanel";
 import {
   PrescriptionDraftToolbar,
   PrescriptionSafetyWarnings,
@@ -3293,6 +3294,9 @@ export const ConsultationRoomPage: React.FC = () => {
                 )}
 
                 {/* Doctor Edit / Save / Amend Toolbar for All 7 Structured Sections */}
+                {currentEncounter && (
+                  <ConsultationIntelligencePanel encounterId={currentEncounter.id} />
+                )}
                 <StructuredNoteEditor
                   note={clinicalNote}
                   onSave={async (updates) => {
