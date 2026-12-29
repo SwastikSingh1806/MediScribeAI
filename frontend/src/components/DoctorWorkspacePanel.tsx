@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { API_BASE, api, type Patient } from "../api/client";
 import { useAuth } from "../store/authContext";
+import { MedicalMemoryPanel } from "./MedicalMemoryPanel";
 import {
+  Brain,
   Calendar,
   Bell,
   History,
@@ -21,7 +23,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
-type WorkspaceTab = "appointments" | "reminders" | "timeline" | "signature";
+type WorkspaceTab = "appointments" | "reminders" | "timeline" | "memory" | "signature";
 
 interface DoctorWorkspacePanelProps {
   recentEncounters: Array<{ id: string; patient_name: string; mrn: string; note_status?: string | null }>;
@@ -255,6 +257,7 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
     { id: "appointments", label: `Appointments (${appointments.length})`, icon: Calendar },
     { id: "reminders", label: `Follow-Up Reminders (${reminders.filter((r) => !r.is_completed).length})`, icon: Bell },
     { id: "timeline", label: "Patient Timeline", icon: History },
+    { id: "memory", label: "AI Medical Memory", icon: Brain },
     { id: "signature", label: "Approval & Digital Signature", icon: FileSignature },
   ];
 
@@ -534,6 +537,15 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
                 )}
               </div>
             </div>
+          )}
+
+          {tab === "memory" && (
+            <MedicalMemoryPanel
+              patients={patients}
+              selectedPatientId={selectedPatientId}
+              onSelectPatient={setSelectedPatientId}
+              headers={headers}
+            />
           )}
 
           {tab === "signature" && (
