@@ -256,6 +256,16 @@ async def upload_document(
         )
 
     content = await file.read()
+    import hashlib
+    file_sha256 = hashlib.sha256(content).hexdigest()
+    existing_docs = db.query(Document).filter(Document.patient_id == patient_id).all()
+    duplicate_of = None
+    for ex in existing_docs:
+        meta = ex.summary_json if isinstance(ex.summary_json, dict) else {}
+        if meta.get("sha256") == file_sha256 or (ex.original_filename == (file.filename or "scan.png")):
+            duplicate_of = str(ex.id)
+            break
+
     storage_svc = get_storage_service()
     try:
         storage_key, file_size = storage_svc.upload_file(
@@ -267,13 +277,26 @@ async def upload_document(
     except StorageError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
+    lower_fn = (file.filename or "").lower()
+    if any(k in lower_fn for k in ("lab", "cbc", "blood", "lipid", "glucose")):
+        doc_category = "lab_report"
+    elif any(k in lower_fn for k in ("xray", "x-ray", "ct", "mri", "scan", "imaging")):
+        doc_category = "imaging_report"
+    elif any(k in lower_fn for k in ("rx", "prescription")):
+        doc_category = "prescription"
+    elif any(k in lower_fn for k in ("discharge", "summary")):
+        doc_category = "discharge_summary"
+    else:
+        doc_category = "other"
+
     doc = Document(
         id=uuid.uuid4(),
         patient_id=patient_id,
         encounter_id=encounter_id,
         storage_key=storage_key,
         original_filename=file.filename or "scan.png",
-        status="uploaded"
+        status="uploaded",
+        summary_json={"sha256": file_sha256, "document_category": doc_category, "duplicate_of": duplicate_of},
     )
     db.add(doc)
     db.commit()
@@ -286,14 +309,17 @@ async def upload_document(
         resource_type="DOCUMENT",
         resource_id=str(doc.id),
         request=request,
-        details={"filename": file.filename, "size": len(content)}
+        details={"filename": file.filename, "size": len(content), "category": doc_category, "duplicate_of": duplicate_of}
     )
 
     return {
         "id": str(doc.id),
         "patient_id": str(patient_id),
         "filename": doc.original_filename,
-        "status": doc.status
+        "status": doc.status,
+        "document_category": doc_category,
+        "duplicate_detected": bool(duplicate_of),
+        "duplicate_of": duplicate_of,
     }
 
 

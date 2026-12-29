@@ -43,6 +43,8 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
   const [tlType, setTlType] = useState<string>("");
   const [tlSort, setTlSort] = useState<"desc" | "asc">("desc");
   const [tlImportantOnly, setTlImportantOnly] = useState<boolean>(false);
+  const [tlDateFrom, setTlDateFrom] = useState<string>("");
+  const [tlDateTo, setTlDateTo] = useState<string>("");
 
   // Schedule form
   const [apptPatientId, setApptPatientId] = useState("");
@@ -117,6 +119,8 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
     if (tlType) params.set("event_type", tlType);
     if (tlImportantOnly) params.set("important_only", "true");
     if (tlSearch.trim()) params.set("search", tlSearch.trim());
+    if (tlDateFrom) params.set("date_from", tlDateFrom);
+    if (tlDateTo) params.set("date_to", tlDateTo);
 
     fetch(`${API_BASE}/doctor/patients/${selectedPatientId}/timeline?${params.toString()}`, { headers: headers() })
       .then((r) => (r.ok ? r.json() : null))
@@ -127,7 +131,7 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
     return () => {
       active = false;
     };
-  }, [selectedPatientId, tlSort, tlType, tlImportantOnly, tlSearch, headers, user?.role]);
+  }, [selectedPatientId, tlSort, tlType, tlImportantOnly, tlSearch, tlDateFrom, tlDateTo, headers, user?.role]);
 
   useEffect(() => {
     if (!sigEncounterId || user?.role !== "doctor") return;
@@ -471,6 +475,20 @@ export const DoctorWorkspacePanel: React.FC<DoctorWorkspacePanelProps> = ({
                     <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
                     <span>{tlSort === "desc" ? "Newest First" : "Oldest First"}</span>
                   </button>
+                  <input
+                    type="date"
+                    aria-label="Filter timeline from date"
+                    value={tlDateFrom}
+                    onChange={(e) => setTlDateFrom(e.target.value)}
+                    className="px-2 py-1.5 rounded-xl bg-[#060c1d] border border-white/10 text-slate-200 text-xs"
+                  />
+                  <input
+                    type="date"
+                    aria-label="Filter timeline to date"
+                    value={tlDateTo}
+                    onChange={(e) => setTlDateTo(e.target.value)}
+                    className="px-2 py-1.5 rounded-xl bg-[#060c1d] border border-white/10 text-slate-200 text-xs"
+                  />
                 </div>
               </div>
 

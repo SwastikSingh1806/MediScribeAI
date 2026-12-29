@@ -23,6 +23,7 @@ import { DashboardAnalyticsCharts } from "../components/analytics/DashboardAnaly
 import { Elevated3DKPICard } from "../components/Elevated3DKPICard";
 import { DoctorApprovalLockIndicator } from "../components/DoctorApprovalLockIndicator";
 import { DoctorWorkspacePanel } from "../components/DoctorWorkspacePanel";
+import { ClinicalSuitePanel } from "../components/ClinicalSuitePanel";
 import { formatTodayBanner } from "../utils/dateFormatter";
 
 // Lazy-loaded 3D WebGL Canvas modules for maximum performance & zero initial chunk bloat
@@ -557,6 +558,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Unified AI Intelligence Suite: Productivity, Missed Follow-Ups, Report Trends, Translator & Review Queue */}
+      <ClinicalSuitePanel
+        recentEncounters={tableEncounters.map((enc) => ({
+          id: enc.id,
+          patient_name: enc.patient_name,
+          mrn: enc.mrn,
+        }))}
+      />
 
       {/* Doctor Workspace: Appointments, Follow-Up Reminders, Patient Timeline & Digital Signature */}
       <DoctorWorkspacePanel
