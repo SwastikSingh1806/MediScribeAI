@@ -8,6 +8,7 @@ import {
   Lock,
   Sparkles,
 } from "lucide-react";
+import { RoleWorkflowShowcase } from "../components/RoleWorkflowShowcase";
 
 const PortalAmbientOrb = lazy(() => import("../components/canvas/PortalAmbientOrb"));
 
@@ -261,6 +262,9 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({ onNavigate
             );
           })}
         </div>
+
+        {/* Interactive Animated 3-Role Architecture & Workflow Guide */}
+        <RoleWorkflowShowcase />
 
         {/* Footer Security & Prototype Notice */}
         <motion.p
