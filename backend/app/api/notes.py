@@ -380,6 +380,13 @@ def generate_clinical_notes(
     if current_user.role == "doctor" and encounter.doctor_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
+    # NON-NEGOTIABLE RULE 5: Consent must be 'granted' before processing patient information
+    if encounter.consent_status != "granted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Consent must be 'granted' before recording or processing starts."
+        )
+
     # Fetch transcript
     transcript = db.query(Transcript).filter(
         Transcript.encounter_id == encounter_id,
