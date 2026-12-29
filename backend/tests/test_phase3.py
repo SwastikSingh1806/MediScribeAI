@@ -13,8 +13,11 @@ def test_transcription_job_trigger_and_poll(client, doctor_token):
     assert "job_id" in data
     job_id = data["job_id"]
 
-    # Poll status
-    job_res = client.get(f"/api/v1/jobs/{job_id}")
+    # Poll status (authenticated after security hardening)
+    job_res = client.get(
+        f"/api/v1/jobs/{job_id}",
+        headers={"Authorization": f"Bearer {doctor_token}"},
+    )
     assert job_res.status_code == 200
     job_info = job_res.json()
     assert job_info["type"] == "TRANSCRIPTION"

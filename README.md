@@ -37,70 +37,100 @@
 
 ## 3. Quickstart Windows Setup (PowerShell)
 
-### Step 1: Clone & Configure Environment
+### Step 1: Configure Backend Environment
 
 ```powershell
 cd "c:\Users\Swast\Desktop\MediScribe AI"
 
-# Backend configuration
+# Create backend environment file (never commit .env!)
 Copy-Item backend\.env.example backend\.env
 ```
 
-### Step 2: Database Initialization & Seeding
+Key environment variables in `backend/.env`:
+- **Database:** `DATABASE_URL` (local PostgreSQL schema `mediscribe`, or Supabase Postgres with `sslmode=require`)
+- **Security:** `JWT_SECRET_KEY`, `FILE_SIGNING_SECRET` (must be unique >=32 chars in non-dev environments)
+- **Speech-to-Text:** `TRANSCRIPTION_PROVIDER=whisper_local` (`faster-whisper`), `WHISPER_MODEL_SIZE=tiny|base`
+- **Clinical LLM:** `SUMMARIZATION_PROVIDER=llm`, `LLM_PROVIDER=gemini|groq|openai|ollama|mock`, plus matching `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENAI_API_KEY` (kept strictly server-side)
+- **OCR / PDF:** Embedded PDF extraction works out of the box via `pypdf`; for live image OCR install Tesseract-OCR and set `TESSERACT_PATH` (otherwise image OCR clearly falls back to `MediScribe Sample OCR (Fallback)`)
+- **Storage:** `STORAGE_BACKEND=local` (or `supabase` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, backend-only)
 
+### Step 2: Run Database Migrations (Alembic)
+
+```powershell
+cd backend
+python -m alembic upgrade head
+# Current head: f6a7b8c9d0e1 (17 RLS-protected application tables + immutable audit_logs trigger)
+```
+
+For fresh synthetic demo data (optional):
 ```powershell
 python -c "
 import psycopg2
 conn = psycopg2.connect('postgresql://visionscribe:visionscribe_secret@localhost:5432/visionscribe_db')
 conn.autocommit = True
 cur = conn.cursor()
-with open('database/schema.sql', 'r', encoding='utf-8') as f:
+with open('../database/seed_synthetic.sql', 'r', encoding='utf-8') as f:
     cur.execute(f.read())
-with open('database/seed_synthetic.sql', 'r', encoding='utf-8') as f:
-    cur.execute(f.read())
-print('PostgreSQL schema and synthetic seed loaded successfully!')
 conn.close()
 "
 ```
 
-### Step 3: Run Automated Test Suite (154 Backend + 29 Frontend Tests)
+### Step 3: Provision an Administrator Account (CLI-Only)
 
-```powershell
-# Run the complete verification pipeline (Pytest, Vitest, Linter, Build, DB)
-powershell scripts/verify.ps1
-
-# Or run backend pytest suite individually (154 tests)
-python -m pytest backend/tests/ -v
-```
-
-### Step 4: Start Backend API Server
+Public users cannot self-register as administrators. Create or update an admin account via CLI:
 
 ```powershell
 cd backend
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+python scripts/provision_admin.py --email admin@example.com --full-name "Platform Admin"
 ```
 
-*API available at `http://127.0.0.1:8000/docs` (Swagger UI).*
-
-### Step 5: Start Frontend Dev Server (Separate Terminal)
+### Step 4: Start Backend & Frontend
 
 ```powershell
+# Terminal 1 — Backend API (http://127.0.0.1:8000/docs)
+cd backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Terminal 2 — Frontend UI (http://localhost:5173)
 cd frontend
 npm install
 npm run dev
 ```
 
-*Frontend available at `http://localhost:5173`.*
+### Step 5: Portal Routes
+
+| Portal | Routes |
+| --- | --- |
+| Role Selection | `/login` |
+| Doctor Portal | `/doctor/login`, `/doctor/dashboard` |
+| Patient Portal | `/patient/login`, `/patient/register`, `/patient/dashboard` |
+| Administrator Portal | `/admin/login`, `/admin/dashboard` |
+
+### Step 6: Run Automated Tests & Build
+
+```powershell
+# Backend (187 tests)
+cd backend
+python -m pytest tests/ -q
+
+# Frontend (37 tests, lint, production build)
+cd frontend
+npm test
+npm run lint
+npm run build
+```
 
 ---
 
-## 4. Synthetic Demo Accounts
+## 4. Synthetic Demo Accounts & AI Status
 
 | Role | Name | Email | Password | Purpose |
 | --- | --- | --- | --- | --- |
-| **Primary Doctor** | Dr. Sarah Chen, MD | `doctor@mediscribe.local` | `Doctor123!` | Manages 5 synthetic patients, records, and approves notes |
-| **Doctor B** | Dr. James Smith, MD | `dr.smith@mediscribe.local` | `Doctor123!` | Verifies patient isolation (cannot access Dr. Chen's patients) |
-| **Administrator** | Clinical Admin | `admin@mediscribe.local` | `Admin123!` | System monitoring and viewing `audit_logs` |
+| **Primary Doctor** | Dr. Sarah Chen, MD | `doctor@mediscribe.local` | `Doctor123!` | Synthetic demo doctor managing assigned patients |
+| **Doctor B** | Dr. James Smith, MD | `dr.smith@mediscribe.local` | `Doctor123!` | Verifies cross-doctor isolation (`403 Forbidden`) |
+| **Administrator** | CLI-provisioned | *(set via `provision_admin.py`)* | *(prompted securely)* | Never hardcoded in frontend code |
+
+Check live readiness for Whisper, LLM providers, and OCR/PDF via `GET /api/v1/ai/status` (or inside **Settings**). Missing API keys or binaries are explicitly reported as `fallback_only` / `partial` / `unconfigured` — never disguised as live.
 
 ---
 
